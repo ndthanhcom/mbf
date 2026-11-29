@@ -32,7 +32,7 @@ MBF_VERSION="1.0.0"
 export MBF_API_VERSION="1"
 MBF_HOME="${MBF_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 MBF_SCRIPT_DIR="${MBF_SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[1]:-${BASH_SOURCE[0]}}")" && pwd)}"
-MBF_EXT_PATH="${MBF_EXT_PATH:-}"
+MBF_PLUGIN_PATH="${MBF_PLUGIN_PATH:-}"
 MBF_USER_DATA_DIR="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
 MBF_USER_PLUGINS_DIR="${MBF_USER_PLUGINS_DIR:-${MBF_USER_DATA_DIR}/plugins}"
 MBF_RUNTIME_DIR="${MBF_RUNTIME_DIR:-${XDG_RUNTIME_DIR:+${XDG_RUNTIME_DIR}/mbf}}"
@@ -125,7 +125,7 @@ function mbf::is_loaded() {
 
 # Resolve module or plugin name to its file path:
 # 1. Explicit relative/absolute path
-# 2. Directories in MBF_EXT_PATH and caller script's lib/ or plugins/
+# 2. Directories in MBF_PLUGIN_PATH and caller script's lib/ or plugins/
 # 3. Built-in MBF_HOME/lib/ and MBF_HOME/plugins/
 # Usage: _mbf_resolve_path <name_or_path> [caller_dir]
 function _mbf_resolve_path() {
@@ -144,18 +144,18 @@ function _mbf_resolve_path() {
         fi
     fi
 
-    # 2. Custom library & plugin directories (MBF_EXT_PATH + caller script's lib/ and plugins/ + user data/plugins dirs)
+    # 2. Custom library & plugin directories (MBF_PLUGIN_PATH + caller script's lib/ and plugins/ + user data/plugins dirs)
     local user_data="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
     local user_plugins="${MBF_USER_PLUGINS_DIR:-${user_data}/plugins}"
-    local search_dirs="${MBF_EXT_PATH:+${MBF_EXT_PATH}:}${caller_dir}/lib:${caller_dir}/plugins:${user_plugins}:${user_data}"
-    local -a _ext_dirs=()
-    local ext_dir sub
-    IFS=':' read -r -a _ext_dirs <<< "$search_dirs"
-    for ext_dir in "${_ext_dirs[@]}"; do
-        [ -n "$ext_dir" ] || continue
+    local search_dirs="${MBF_PLUGIN_PATH:+${MBF_PLUGIN_PATH}:}${caller_dir}/lib:${caller_dir}/plugins:${user_plugins}:${user_data}"
+    local -a _search_dirs=()
+    local search_dir sub
+    IFS=':' read -r -a _search_dirs <<< "$search_dirs"
+    for search_dir in "${_search_dirs[@]}"; do
+        [ -n "$search_dir" ] || continue
         for sub in "" "/lib" "/plugins"; do
-            if [ -f "${ext_dir}${sub}/${name}.sh" ]; then
-                printf '%s\n' "${ext_dir}${sub}/${name}.sh"
+            if [ -f "${search_dir}${sub}/${name}.sh" ]; then
+                printf '%s\n' "${search_dir}${sub}/${name}.sh"
                 return 0
             fi
         done
@@ -191,10 +191,10 @@ function mbf::use() {
         fi
 
         if ! mod_file="$(_mbf_resolve_path "$mod")"; then
-            if declare -F mbf::log::debug_ext >/dev/null 2>&1; then
-                mbf::log::debug_ext "Failed to resolve library or plugin '$mod' (MBF_EXT_PATH='${MBF_EXT_PATH:-}', MBF_SCRIPT_DIR='${MBF_SCRIPT_DIR:-}', MBF_HOME='${MBF_HOME}')"
+            if declare -F mbf::log::debug_plugin >/dev/null 2>&1; then
+                mbf::log::debug_plugin "Failed to resolve library or plugin '$mod' (MBF_PLUGIN_PATH='${MBF_PLUGIN_PATH:-}', MBF_SCRIPT_DIR='${MBF_SCRIPT_DIR:-}', MBF_HOME='${MBF_HOME}')"
             fi
-            printf 'mbf::use: library or plugin "%s" not found (searched MBF_EXT_PATH, %s/{lib,plugins}, %s/{lib,plugins})\n' "$mod" "${MBF_SCRIPT_DIR:-.}" "$MBF_HOME" >&2
+            printf 'mbf::use: library or plugin "%s" not found (searched MBF_PLUGIN_PATH, %s/{lib,plugins}, %s/{lib,plugins})\n' "$mod" "${MBF_SCRIPT_DIR:-.}" "$MBF_HOME" >&2
             return 1
         fi
 
@@ -202,8 +202,8 @@ function mbf::use() {
         MBF_LOADED_MODULES="${MBF_LOADED_MODULES}${mod_key} "
 
         reqs="$(_mbf_read_requires "$mod_file")"
-        if declare -F mbf::log::debug_ext >/dev/null 2>&1; then
-            mbf::log::debug_ext "Loading library/plugin '$mod_key' from '$mod_file'${reqs:+ (requires: $reqs)}"
+        if declare -F mbf::log::debug_plugin >/dev/null 2>&1; then
+            mbf::log::debug_plugin "Loading library/plugin '$mod_key' from '$mod_file'${reqs:+ (requires: $reqs)}"
         fi
 
         for req in $reqs; do

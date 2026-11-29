@@ -2,7 +2,7 @@
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/test_helper.sh"
 source "${MBF_HOME}/framework.sh"
 
-function test_module_loading_predicates_and_custom_extension_resolution() {
+function test_module_loading_predicates_and_custom_plugin_resolution() {
     mbf::use exec system config
 
     assert_eq "0" "$(mbf::is_loaded exec && echo 0 || echo 1)"
@@ -14,9 +14,9 @@ function test_module_loading_predicates_and_custom_extension_resolution() {
     mbf::exec::init_sudo
     MBF_SUDO="0"
 
-    local proj_dir ext_log_file
+    local proj_dir plugin_log_file
     mbf::exec::tmpdir proj_dir
-    mbf::exec::tmpfile ext_log_file
+    mbf::exec::tmpfile plugin_log_file
     mkdir -p "${proj_dir}/plugins"
     cat <<'EOF' > "${proj_dir}/plugins/magento.sh"
 #!/usr/bin/env bash
@@ -27,17 +27,17 @@ function mbf::magento::cache_flush() {
 }
 EOF
 
-    MBF_EXT_PATH="${proj_dir}/plugins"
+    MBF_PLUGIN_PATH="${proj_dir}/plugins"
     MBF_LOG="1"
-    MBF_DEBUG_EXT="1"
-    MBF_LOG_FILE="$ext_log_file"
-    assert_eq "0" "$(mbf::log::is_debug_ext && echo 0 || echo 1)"
+    MBF_DEBUG_PLUGIN="1"
+    MBF_LOG_FILE="$plugin_log_file"
+    assert_eq "0" "$(mbf::log::is_debug_plugin && echo 0 || echo 1)"
     mbf::use magento 2>/dev/null
-    MBF_DEBUG_EXT="0"
+    MBF_DEBUG_PLUGIN="0"
     MBF_LOG="0"
 
-    assert_contains "$(cat "$ext_log_file")" "[EXT-DEBUG]"
-    assert_contains "$(cat "$ext_log_file")" "Loading library/plugin 'magento'"
+    assert_contains "$(cat "$plugin_log_file")" "[PLUGIN-DEBUG]"
+    assert_contains "$(cat "$plugin_log_file")" "Loading library/plugin 'magento'"
     assert_eq "FLUSHED_M2_CACHE" "$(mbf::magento::cache_flush)"
 }
 
@@ -218,8 +218,8 @@ function test_logger_literal_backslashes_stderr_mode_and_die() {
     dbg_out="$(mbf::log::debug "Varnish purge status=200" 2>&1)"
     assert_contains "$dbg_out" "[DEBUG]"
     assert_contains "$dbg_out" "test_logger_literal_backslashes_stderr_mode_and_die"
-    mbf::log::debug_ext "Custom extension trace" 2>/dev/null
-    assert_eq "no" "$([ -f "$custom_log" ] && echo yes || echo no)" "debug/debug_ext must not write MBF_LOG_FILE when MBF_LOG=0"
+    mbf::log::debug_plugin "Custom plugin trace" 2>/dev/null
+    assert_eq "no" "$([ -f "$custom_log" ] && echo yes || echo no)" "debug/debug_plugin must not write MBF_LOG_FILE when MBF_LOG=0"
     mbf::log::write_file "AUDIT" "Manual audit entry"
     assert_contains "$(mbf::log::stack_trace)" "Stack trace:"
 

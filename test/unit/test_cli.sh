@@ -55,10 +55,10 @@ function test_cli_init_version_help_and_list() {
 
 function test_cli_new_doctor_and_export_e2e() {
     local mbf_bin="${MBF_HOME}/bin/mbf"
-    local work_dir new_script new_ext exported_out
+    local work_dir new_script new_plugin exported_out
     mbf::exec::tmpdir work_dir
     new_script="${work_dir}/deploy.sh"
-    new_ext="${work_dir}/plugins/customops.sh"
+    new_plugin="${work_dir}/plugins/customops.sh"
     exported_out="${work_dir}/dist/deploy.sh"
 
     mkdir -p "${work_dir}/plugins"
@@ -78,10 +78,10 @@ function test_cli_new_doctor_and_export_e2e() {
     assert_eq "1" "$rc"
 
     # Scaffold custom plugin and validate with `mbf doctor`
-    bash "$mbf_bin" new --plugin "$new_ext" >/dev/null
-    assert_file_exists "$new_ext"
+    bash "$mbf_bin" new --plugin "$new_plugin" >/dev/null
+    assert_file_exists "$new_plugin"
     local doc_out
-    doc_out="$(bash "$mbf_bin" doctor "$new_ext")"
+    doc_out="$(bash "$mbf_bin" doctor "$new_plugin")"
     assert_contains "$doc_out" "Detected mbf library/plugin: customops"
     assert_contains "$doc_out" "0 error(s), 0 warning(s)"
 
@@ -114,18 +114,18 @@ EOF
 
 function test_cli_plugin_manager_and_api_version_check() {
     local mbf_bin="${MBF_HOME}/bin/mbf"
-    local work_dir user_plugins ext_src bad_api_ext
+    local work_dir user_plugins plugin_src bad_api_plugin
     mbf::exec::tmpdir work_dir
     user_plugins="${work_dir}/user_plugins"
-    ext_src="${work_dir}/mycache.sh"
-    bad_api_ext="${work_dir}/future_plugin.sh"
+    plugin_src="${work_dir}/mycache.sh"
+    bad_api_plugin="${work_dir}/future_plugin.sh"
 
-    bash "$mbf_bin" new --plugin "$ext_src" >/dev/null
-    assert_contains "$(cat "$ext_src")" "# @mbf-api: 1"
+    bash "$mbf_bin" new --plugin "$plugin_src" >/dev/null
+    assert_contains "$(cat "$plugin_src")" "# @mbf-api: 1"
 
     export MBF_USER_DATA_DIR="${work_dir}/mbf_data"
     export MBF_USER_PLUGINS_DIR="$user_plugins"
-    bash "$mbf_bin" plugin add "$ext_src" >/dev/null
+    bash "$mbf_bin" plugin add "$plugin_src" >/dev/null
     assert_file_exists "${user_plugins}/mycache.sh"
     assert_file_exists "${MBF_USER_DATA_DIR}/.installed_plugins"
 
@@ -144,7 +144,7 @@ function test_cli_plugin_manager_and_api_version_check() {
     unset MBF_USER_DATA_DIR
 
     # Verify `mbf doctor` rejects incompatible future `# @mbf-api: 99`
-    cat <<'EOF' > "$bad_api_ext"
+    cat <<'EOF' > "$bad_api_plugin"
 #!/usr/bin/env bash
 # @mbf-module: futuremod
 # @mbf-api: 99
@@ -153,7 +153,7 @@ function mbf::futuremod::run() {
 }
 EOF
     local rc=0
-    bash "$mbf_bin" doctor "$bad_api_ext" >/dev/null 2>&1 || rc=$?
+    bash "$mbf_bin" doctor "$bad_api_plugin" >/dev/null 2>&1 || rc=$?
     assert_eq "1" "$rc" "mbf doctor must fail when @mbf-api exceeds current MBF_API_VERSION"
     unset MBF_USER_PLUGINS_DIR
 

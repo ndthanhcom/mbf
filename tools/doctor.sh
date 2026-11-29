@@ -78,7 +78,7 @@ function mbf::doctor::run() {
                     local helper_out=""
                     helper_out="$(
                         # shellcheck disable=SC1090,SC1091
-                        MBF_NO_UPDATE_CHECK=1 MBF_EXT_PATH="${script_dir}:${script_dir}/..${MBF_EXT_PATH:+:${MBF_EXT_PATH}}" source "${MBF_HOME}/framework.sh"
+                        MBF_NO_UPDATE_CHECK=1 MBF_PLUGIN_PATH="${script_dir}:${script_dir}/..${MBF_PLUGIN_PATH:+:${MBF_PLUGIN_PATH}}" source "${MBF_HOME}/framework.sh"
                         # shellcheck disable=SC1090
                         source "$target" && "mbf::${mod_tag}::cli" --helper 2>/dev/null
                     )" || true
@@ -104,7 +104,7 @@ function mbf::doctor::run() {
                 if resolved_mod="$(_mbf_resolve_path "$m")"; then
                     printf '[OK]   mbf::use %-18s -> %s\n' "$m" "$resolved_mod"
                 else
-                    mbf::log::error "Unresolved mbf::use library or plugin '$m' (MBF_EXT_PATH='${MBF_EXT_PATH:-}')"
+                    mbf::log::error "Unresolved mbf::use library or plugin '$m' (MBF_PLUGIN_PATH='${MBF_PLUGIN_PATH:-}')"
                     errors=$((errors + 1))
                 fi
             done

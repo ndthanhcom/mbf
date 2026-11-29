@@ -35,7 +35,7 @@ function mbf::template::resolve() {
     # 1. Direct path
     for cand in "${candidates[@]}"; do
         if [ -f "$cand" ]; then
-            mbf::log::debug_ext "Template '$name' resolved to direct path '$cand'"
+            mbf::log::debug_plugin "Template '$name' resolved to direct path '$cand'"
             printf '%s\n' "$cand"
             return 0
         fi
@@ -51,7 +51,7 @@ function mbf::template::resolve() {
         [ -z "$t_dir" ] && continue
         for cand in "${candidates[@]}"; do
             if [ -f "${t_dir}/${cand}" ]; then
-                mbf::log::debug_ext "Template '$name' resolved to custom template '${t_dir}/${cand}'"
+                mbf::log::debug_plugin "Template '$name' resolved to custom template '${t_dir}/${cand}'"
                 printf '%s\n' "${t_dir}/${cand}"
                 return 0
             fi
@@ -62,14 +62,14 @@ function mbf::template::resolve() {
     if [ -n "${MBF_HOME:-}" ]; then
         for cand in "${candidates[@]}"; do
             if [ -f "${MBF_HOME}/lib/templates/${cand}" ]; then
-                mbf::log::debug_ext "Template '$name' resolved to built-in '${MBF_HOME}/lib/templates/${cand}'"
+                mbf::log::debug_plugin "Template '$name' resolved to built-in '${MBF_HOME}/lib/templates/${cand}'"
                 printf '%s\n' "${MBF_HOME}/lib/templates/${cand}"
                 return 0
             fi
         done
     fi
 
-    mbf::log::debug_ext "Failed to resolve template '$name' (MBF_TEMPLATE_PATH='${MBF_TEMPLATE_PATH:-}', MBF_SCRIPT_DIR='${caller_dir}')"
+    mbf::log::debug_plugin "Failed to resolve template '$name' (MBF_TEMPLATE_PATH='${MBF_TEMPLATE_PATH:-}', MBF_SCRIPT_DIR='${caller_dir}')"
     return 1
 }
 

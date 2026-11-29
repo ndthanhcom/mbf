@@ -38,7 +38,7 @@ function _mbf_discover_cli_plugins_into() {
     _MBF_CLI_FILES=()
     local udata="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
     local uplugins="${MBF_USER_PLUGINS_DIR:-${udata}/plugins}"
-    local search_dirs="${MBF_EXT_PATH:+${MBF_EXT_PATH}:}${uplugins}:${udata}/lib:${MBF_HOME}/plugins"
+    local search_dirs="${MBF_PLUGIN_PATH:+${MBF_PLUGIN_PATH}:}${uplugins}:${udata}/lib:${MBF_HOME}/plugins"
     local -a dirs=()
     local -A seen=()
     local d sub f mod had_nullglob=0
@@ -277,9 +277,9 @@ function _mbf_cli_main() {
             printf '%s\n' "${MBF_HOME}/framework.sh"
             ;;
         new)
-            local is_ext=0
-            if [ "${1:-}" == "--plugin" ] || [ "${1:-}" == "--ext" ] || [ "${1:-}" == "--lib" ]; then
-                is_ext=1
+            local is_plugin=0
+            if [ "${1:-}" == "--plugin" ] || [ "${1:-}" == "--lib" ]; then
+                is_plugin=1
                 shift 1
             fi
             local target_file="${1:-}"
@@ -294,7 +294,7 @@ function _mbf_cli_main() {
             # shellcheck disable=SC1091
             source "${MBF_HOME}/framework.sh"
             mbf::use template
-            if [ "$is_ext" -eq 1 ]; then
+            if [ "$is_plugin" -eq 1 ]; then
                 local mod_name mod_upper
                 mod_name="$(basename "$target_file" .sh)"
                 mod_upper="${mod_name//[^a-zA-Z0-9_]/_}"

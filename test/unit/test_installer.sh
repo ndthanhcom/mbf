@@ -50,19 +50,19 @@ function test_mbf_cli_list_ranks_new_ext_doctor_and_unknown_cmd() {
     assert_contains "$list_out" "mbf::backup::archive_dir"
     assert_contains "$list_out" "mbf::config::set"
 
-    # Generate new script and new custom extension via `mbf new`
+    # Generate new script and new custom plugin via `mbf new`
     local new_script="${mock_dir}/deploy.sh"
-    local new_ext="${mock_dir}/jenkins.sh"
+    local new_plugin="${mock_dir}/jenkins.sh"
     bash "${MBF_HOME}/bin/mbf" new "$new_script" >/dev/null
-    bash "${MBF_HOME}/bin/mbf" new --plugin "$new_ext" >/dev/null
+    bash "${MBF_HOME}/bin/mbf" new --plugin "$new_plugin" >/dev/null
 
     assert_file_exists "$new_script"
-    assert_file_exists "$new_ext"
-    assert_contains "$(cat "$new_ext")" "# @mbf-module: jenkins"
-    assert_contains "$(cat "$new_ext")" "function mbf::jenkins::run()"
+    assert_file_exists "$new_plugin"
+    assert_contains "$(cat "$new_plugin")" "# @mbf-module: jenkins"
+    assert_contains "$(cat "$new_plugin")" "function mbf::jenkins::run()"
 
-    # Validate generated extension with `mbf doctor`
-    bash "${MBF_HOME}/bin/mbf" doctor "$new_ext" >/dev/null
+    # Validate generated plugin with `mbf doctor`
+    bash "${MBF_HOME}/bin/mbf" doctor "$new_plugin" >/dev/null
 
     # Unknown CLI command must exit with status 1
     local unk_rc=0

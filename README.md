@@ -13,7 +13,7 @@
 3. **Production Safety by Default**: Built-in strict mode (`mbf::strict`), `--dry-run` simulation (`MBF_DRYRUN=1`), declarative CLI flags with automatic `--help`, non-overlapping concurrency locks, idempotent config edits, and automatic `.mbf.bak` backup/rollback.
 4. **Write Once, Run Anywhere**: Unified environment, privilege, path prefix, and package manager abstractions across **Linux**, **macOS**, **Windows Git Bash**, **WSL**, and **Android Termux**.
 5. **AI & Remote-Ops Ready**: Native integration with AI CLIs and OpenAI-compatible HTTP APIs (with automatic secret redaction and safe human-in-the-loop execution), plus agentless SSH script streaming (`mbf remote --self-remove`) and Capistrano/Deployer-style atomic zero-downtime releases (`plugins/deploy.sh`).
-6. **Infinitely Extensible**: Drop custom project libraries (`lib/`), plugins (`plugins/`), and `.tpl` templates (`templates/`) right next to your script—verified by `mbf doctor` and runtime `[EXT-DEBUG]` tracing.
+6. **Infinitely Extensible**: Drop custom project libraries (`lib/`), plugins (`plugins/`), and `.tpl` templates (`templates/`) right next to your script—verified by `mbf doctor` and runtime `[PLUGIN-DEBUG]` tracing.
 
 ---
 

@@ -43,9 +43,9 @@ Loaded automatically by `framework.sh`. Provides colorized ISO-8601 terminal log
 - `mbf::log::warn <message>` — Log warning message in yellow to stderr.
 - `mbf::log::error <message>` — Log error message in red to stderr (prints stack trace if `MBF_DEBUG=1`).
 - `mbf::log::debug <message>` — Log caller `file:line:func` and message when `MBF_DEBUG=1`.
-- `mbf::log::debug_ext <message>` — Log `[EXT-DEBUG]` trace when `MBF_DEBUG_EXT=1`.
+- `mbf::log::debug_plugin <message>` — Log `[PLUGIN-DEBUG]` trace when `MBF_DEBUG_PLUGIN=1`.
 - `mbf::log::write_file <level> <message>` — Append a timestamped entry directly to `MBF_LOG_FILE`.
-- `mbf::log::is_file_enabled` / `mbf::log::is_debug` / `mbf::log::is_debug_ext` — Logging state predicates.
+- `mbf::log::is_file_enabled` / `mbf::log::is_debug` / `mbf::log::is_debug_plugin` — Logging state predicates.
 - `mbf::log::stack_trace` — Print the current Bash function call stack.
 - `mbf::log::xtrace_on` / `mbf::log::xtrace_off` — Enable/disable formatted `set -x` tracing.
 - `mbf::log::redact <secret...>` — Mask sensitive tokens/passwords as `***` across all log sinks (`MBF_LOG_FORMAT=json` and `MBF_LOG_CI=1` supported).

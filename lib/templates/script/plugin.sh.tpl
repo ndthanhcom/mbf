@@ -35,7 +35,7 @@ function mbf::{{MODULE_NAME}}::run() {
         return 1
     fi
 
-    mbf::log::debug_ext "Executing mbf::{{MODULE_NAME}}::run for target='$target'"
+    mbf::log::debug_plugin "Executing mbf::{{MODULE_NAME}}::run for target='$target'"
     mbf::exec::run echo "Running {{MODULE_NAME}} on $target"
 }
 

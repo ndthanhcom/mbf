@@ -23,7 +23,7 @@ source "${MBF_HOME:-$HOME/.mbf}/framework.sh"
 | :--- | :--- | :--- |
 | `MBF_HOME` | Auto-detected | Root directory of the `mbf` installation (`~/.mbf`). |
 | `MBF_SCRIPT_DIR` | Caller script directory | Absolute directory of the script that sourced `framework.sh`. |
-| `MBF_EXT_PATH` | *(empty)* | Colon-separated list of custom library/plugin directories searched before `$MBF_HOME`. |
+| `MBF_PLUGIN_PATH` | *(empty)* | Colon-separated list of custom library/plugin directories searched before `$MBF_HOME`. |
 | `MBF_RUNTIME_DIR` | `${XDG_RUNTIME_DIR}/mbf` or `/tmp/mbf-$UID` | Per-user `0700` runtime directory for default log, lock, state, and SSH ControlMaster sockets. |
 | `MBF_DRYRUN` | `0` | Set to `1` to simulate commands and file edits without modifying the system. |
 | `MBF_SUDO` | `0` | Set to `1` before calling `mbf::init` to pre-authenticate `sudo -v`. |
@@ -40,7 +40,7 @@ Loads one or more core libraries or plugins (built-in or custom). Automatically 
 # Load built-in libraries and plugins
 mbf::use log args exec config notify
 
-# Load a custom plugin from ./plugins/magento.sh or MBF_EXT_PATH
+# Load a custom plugin from ./plugins/magento.sh or MBF_PLUGIN_PATH
 mbf::use magento
 ```
 

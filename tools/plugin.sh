@@ -399,7 +399,7 @@ function _mbf_plugin_install_from_dir() {
             return 1
         fi
         mkdir -p "$libs_dir" || return 1
-        if ! MBF_EXT_PATH="${repo_dir}/lib:${repo_dir}/plugins:${repo_dir}${MBF_EXT_PATH:+:${MBF_EXT_PATH}}" \
+        if ! MBF_PLUGIN_PATH="${repo_dir}/lib:${repo_dir}/plugins:${repo_dir}${MBF_PLUGIN_PATH:+:${MBF_PLUGIN_PATH}}" \
              MBF_TEMPLATE_PATH="${repo_dir}/templates${MBF_TEMPLATE_PATH:+:${MBF_TEMPLATE_PATH}}" \
              mbf::doctor::run "$src_lf"; then
             return 1
@@ -420,7 +420,7 @@ function _mbf_plugin_install_from_dir() {
             mbf::log::error "Manifest declared plugin '${pf}', but file not found in ${repo_dir}"
             return 1
         fi
-        if ! MBF_EXT_PATH="${repo_dir}/plugins:${repo_dir}/lib:${repo_dir}${MBF_EXT_PATH:+:${MBF_EXT_PATH}}" \
+        if ! MBF_PLUGIN_PATH="${repo_dir}/plugins:${repo_dir}/lib:${repo_dir}${MBF_PLUGIN_PATH:+:${MBF_PLUGIN_PATH}}" \
              MBF_TEMPLATE_PATH="${repo_dir}/templates${MBF_TEMPLATE_PATH:+:${MBF_TEMPLATE_PATH}}" \
              mbf::doctor::run "$src_pf"; then
             return 1

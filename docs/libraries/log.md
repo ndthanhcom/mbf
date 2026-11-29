@@ -1,6 +1,6 @@
 # Library: `log` — Structured Logging & Diagnostics
 
-`lib/log.sh` is loaded automatically by `framework.sh`. It provides ISO-8601 timestamped terminal logging, file logging, stack traces, `set -x` tracing, and dedicated `[EXT-DEBUG]` diagnostics for custom plugins and templates.
+`lib/log.sh` is loaded automatically by `framework.sh`. It provides ISO-8601 timestamped terminal logging, file logging, stack traces, `set -x` tracing, and dedicated `[PLUGIN-DEBUG]` diagnostics for custom plugins and templates.
 
 ---
 
@@ -13,7 +13,7 @@
 | `mbf::log::warn` | `stderr` | `stderr` | Non-fatal warnings |
 | `mbf::log::error` | `stderr` | `stderr` | Errors (prints stack trace if `MBF_DEBUG=1`) |
 | `mbf::log::debug` | `stderr` | `stderr` | Caller `file:line:func` debug trace (`MBF_DEBUG=1`) |
-| `mbf::log::debug_ext` | `stderr` | `stderr` | Plugin/template lookup trace (`MBF_DEBUG_EXT=1`) |
+| `mbf::log::debug_plugin` | `stderr` | `stderr` | Plugin/template lookup trace (`MBF_DEBUG_PLUGIN=1`) |
 
 > [!TIP]
 > All log levels write to `stderr` by default so command substitutions (`result="$(my_func)"`) and pipes (`my_script | jq`) stay clean and never mix log lines with data. Set `MBF_LOG_STDERR=0` only if you explicitly want `info`/`ok` on `stdout`.
@@ -28,7 +28,7 @@
 - `MBF_LOG_FORMAT=json` — Emit single-line JSON log objects (`{"timestamp":"...","level":"...","message":"..."}`).
 - `MBF_LOG_CI=1` — Emit GitHub Actions `::warning::` / `::error::` annotations to `stdout` for `warn`/`error`.
 - `MBF_DEBUG=1` — Enable `mbf::log::debug` and stack traces on error.
-- `MBF_DEBUG_EXT=1` — Enable `mbf::log::debug_ext` resolution traces.
+- `MBF_DEBUG_PLUGIN=1` — Enable `mbf::log::debug_plugin` resolution traces.
 - `NO_COLOR=1` / `FORCE_COLOR=1` — ANSI colors are auto-disabled off-TTY; use `NO_COLOR=1` to always disable or `FORCE_COLOR=1` to force colors.
 
 ---
@@ -72,12 +72,12 @@ mbf::log::debug "Resolved upstream port=${OPT_PORT}"
 # Output: 2026-11-16T10:00:00+0700 [DEBUG] (deploy.sh:24:main) Resolved upstream port=8080
 ```
 
-### 6. `mbf::log::debug_ext <message>`
-Logs a purple `[EXT-DEBUG] (file:line)` message when `MBF_DEBUG_EXT=1` (or `MBF_DEBUG=1`) is set. Used to trace custom plugin and template resolution.
+### 6. `mbf::log::debug_plugin <message>`
+Logs a purple `[PLUGIN-DEBUG] (file:line)` message when `MBF_DEBUG_PLUGIN=1` (or `MBF_DEBUG=1`) is set. Used to trace custom plugin and template resolution.
 
 ```bash
-MBF_DEBUG_EXT=1
-mbf::log::debug_ext "Loaded custom varnish config from ${conf_path}"
+MBF_DEBUG_PLUGIN=1
+mbf::log::debug_plugin "Loaded custom varnish config from ${conf_path}"
 ```
 
 ### 7. `mbf::log::write_file <level> <message>`
@@ -87,7 +87,7 @@ Appends a plain-text timestamped entry directly to `MBF_LOG_FILE` (creating pare
 mbf::log::write_file "AUDIT" "User ${USER} rotated production API keys"
 ```
 
-### 8. `mbf::log::is_file_enabled` / `mbf::log::is_debug` / `mbf::log::is_debug_ext`
+### 8. `mbf::log::is_file_enabled` / `mbf::log::is_debug` / `mbf::log::is_debug_plugin`
 Predicates that return `0` when file logging, debug mode, or plugin debug mode is active.
 
 ```bash
@@ -99,7 +99,7 @@ if mbf::log::is_file_enabled; then
     echo "All logs are being saved to ${MBF_LOG_FILE}"
 fi
 
-if mbf::log::is_debug_ext; then
+if mbf::log::is_debug_plugin; then
     echo "Plugin resolution tracing is enabled"
 fi
 ```

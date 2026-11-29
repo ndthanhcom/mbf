@@ -25,7 +25,7 @@ my-devops-project/
 ### Module Resolution Order (`mbf::use <name>`)
 1. **Explicit file path**: e.g. `mbf::use ./plugins/magento.sh`
 2. **Custom & User-Installed Paths**:
-   - Directories listed in `MBF_EXT_PATH` (colon-separated: `export MBF_EXT_PATH="/opt/shared/mbf-exts:./exts"`)
+   - Directories listed in `MBF_PLUGIN_PATH` (colon-separated: `export MBF_PLUGIN_PATH="/opt/shared/mbf-plugins:./plugins"`)
    - `<caller_script_dir>/lib/<name>.sh` and `<caller_script_dir>/plugins/<name>.sh`
    - User-installed plugins & libraries (`~/.local/share/mbf/plugins/<name>.sh` and `~/.local/share/mbf/lib/<name>.sh`, managed via `mbf plugin`)
 3. **Built-in MBF Modules**:

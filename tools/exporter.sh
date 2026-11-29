@@ -2,7 +2,7 @@
 # ==============================================================================
 # mbf build tool: exporter
 # Fast single-pass POSIX awk tree-shaking bundler for standalone scripts & bundles
-# Supports custom libraries/plugins (MBF_EXT_PATH) and template bundling (`templates/`)
+# Supports custom libraries/plugins (MBF_PLUGIN_PATH) and template bundling (`templates/`)
 #
 # Tree-Shaker Constraints (enforced by `mbf doctor`):
 #   1. Module functions must be declared with `function name() {`.
@@ -38,7 +38,7 @@ function _mbf_export_collect_modules() {
         idx=$((idx + 1))
         [ -z "$mod" ] && continue
         if ! mod_file="$(_mbf_export_find_module "$mod" "$script_dir")"; then
-            mbf::log::error "Export error: unresolved library or plugin '$mod' (searched MBF_EXT_PATH, ${script_dir}/{lib,plugins}, ${MBF_HOME}/{lib,plugins})"
+            mbf::log::error "Export error: unresolved library or plugin '$mod' (searched MBF_PLUGIN_PATH, ${script_dir}/{lib,plugins}, ${MBF_HOME}/{lib,plugins})"
             return 1
         fi
         if [ -z "${seen[$mod_file]:-}" ]; then

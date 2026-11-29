@@ -6,7 +6,7 @@
 #
 # Output contract (which stream each level writes to):
 #   info, ok          -> stderr by default (`MBF_LOG_STDERR=1`), or stdout when `MBF_LOG_STDERR=0`
-#   debug, debug_ext  -> stderr
+#   debug, debug_plugin  -> stderr
 #   warn, error       -> stderr
 # Because all logs go to stderr by default, `out="$(some_mbf_function)"` captures
 # only real data, never log lines.
@@ -16,7 +16,7 @@
 #   MBF_LOG_FILE   : Log file path (default: $MBF_RUNTIME_DIR/mbf.log)
 #   MBF_LOG_STDERR : Set to "1" (default) to write info/ok to stderr; "0" for stdout
 #   MBF_DEBUG      : Set to "1" to enable debug logs and stack traces on error
-#   MBF_DEBUG_EXT  : Set to "1" to trace custom plugin & template resolution
+#   MBF_DEBUG_PLUGIN : Set to "1" to trace custom plugin & template resolution
 #   MBF_LOG_FORMAT : Output format: `text` (default) or `json` (single-line JSON object)
 #   MBF_LOG_CI     : Set to "1" to emit GitHub Actions `::warning::`/`::error::` annotations
 #   NO_COLOR       : Set to non-empty to disable ANSI terminal colors (also auto-disabled off-TTY)
@@ -87,8 +87,8 @@ function mbf::log::is_debug() {
     [ "${MBF_DEBUG:-0}" == "1" ]
 }
 
-function mbf::log::is_debug_ext() {
-    [ "${MBF_DEBUG_EXT:-0}" == "1" ] || [ "${MBF_DEBUG:-0}" == "1" ]
+function mbf::log::is_debug_plugin() {
+    [ "${MBF_DEBUG_PLUGIN:-0}" == "1" ] || [ "${MBF_DEBUG:-0}" == "1" ]
 }
 
 function _mbf_color_code() {
@@ -203,11 +203,11 @@ function mbf::log::debug() {
 }
 
 # Dedicated logger for troubleshooting custom libraries/plugins & template resolution
-function mbf::log::debug_ext() {
-    if mbf::log::is_debug_ext; then
+function mbf::log::debug_plugin() {
+    if mbf::log::is_debug_plugin; then
         local loc
         loc="$(basename "${BASH_SOURCE[1]:-framework}"):${BASH_LINENO[0]:-0}"
-        _mbf_log "EXT-DEBUG" "purple" "(${loc}) $*" >&2
+        _mbf_log "PLUGIN-DEBUG" "purple" "(${loc}) $*" >&2
     fi
     return 0
 }

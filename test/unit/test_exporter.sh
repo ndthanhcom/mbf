@@ -60,17 +60,17 @@ mbf::template::render "mftf.env.tpl" "$OUT_ENV" "MAGENTO_BASE_URL=https://${STOR
 mbf::varnish::warm "$STORE_DOMAIN"
 EOF
 
-    # 4. Run `mbf::doctor::run` on both the custom extension and the main script
-    local doc_ext_out doc_script_out
-    doc_ext_out="$(MBF_EXT_PATH="${proj_dir}/plugins" mbf::doctor::run "${proj_dir}/plugins/varnish.sh")"
-    assert_contains "$doc_ext_out" "Detected mbf library/plugin: varnish"
+    # 4. Run `mbf::doctor::run` on both the custom plugin and the main script
+    local doc_plugin_out doc_script_out
+    doc_plugin_out="$(MBF_PLUGIN_PATH="${proj_dir}/plugins" mbf::doctor::run "${proj_dir}/plugins/varnish.sh")"
+    assert_contains "$doc_plugin_out" "Detected mbf library/plugin: varnish"
 
-    doc_script_out="$(MBF_EXT_PATH="${proj_dir}/plugins" mbf::doctor::run "${proj_dir}/warm_and_configure.sh")"
+    doc_script_out="$(MBF_PLUGIN_PATH="${proj_dir}/plugins" mbf::doctor::run "${proj_dir}/warm_and_configure.sh")"
     assert_contains "$doc_script_out" "mbf::use varnish"
     assert_contains "$doc_script_out" "Template mftf.env.tpl"
 
     # 5. Export as a bundle directory and verify tree-shaking + bundled custom templates
-    MBF_EXT_PATH="${proj_dir}/plugins" mbf::exporter::run "${proj_dir}/warm_and_configure.sh" --bundle-dir "$bundle_dir"
+    MBF_PLUGIN_PATH="${proj_dir}/plugins" mbf::exporter::run "${proj_dir}/warm_and_configure.sh" --bundle-dir "$bundle_dir"
     assert_file_exists "${bundle_dir}/warm_and_configure.sh"
     assert_file_exists "${bundle_dir}/templates/mftf.env.tpl"
 
@@ -93,12 +93,12 @@ EOF
 }
 
 function test_exporter_fails_on_unresolved_module_and_doctor_checks_naming() {
-    local work_dir bad_ext bad_script
+    local work_dir bad_plugin bad_script
     mbf::exec::tmpdir work_dir
-    bad_ext="${work_dir}/bad_plugin.sh"
+    bad_plugin="${work_dir}/bad_plugin.sh"
     bad_script="${work_dir}/missing_mod.sh"
 
-    cat <<'EOF' > "$bad_ext"
+    cat <<'EOF' > "$bad_plugin"
 #!/usr/bin/env bash
 # @mbf-module: magento
 function invalid_function_name() {
@@ -106,7 +106,7 @@ function invalid_function_name() {
 }
 EOF
     local rc=0
-    mbf::doctor::run "$bad_ext" >/dev/null 2>&1 || rc=$?
+    mbf::doctor::run "$bad_plugin" >/dev/null 2>&1 || rc=$?
     assert_eq "1" "$rc" "Doctor should fail when extension function violates naming convention"
 
     # Regression B21: exporter must fail when an mbf::use module cannot be resolved
