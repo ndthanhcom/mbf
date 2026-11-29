@@ -158,3 +158,26 @@ function mbf::notify::alert() {
     fi
     return "$rc"
 }
+
+# CLI entrypoint for `mbf notify` (invoked dynamically by `bin/mbf`; `--helper` prints essential CLI commands)
+# Usage: mbf::notify::cli [--helper | alert | slack | telegram] [args...]
+function mbf::notify::cli() {
+    local sub="${1:-}"
+    shift 1 2>/dev/null || true
+    case "$sub" in
+        ""|--helper)
+            printf '  %-43s %s\n' \
+                'mbf notify alert <title> <message>' "Broadcast alert to all configured channels" \
+                'mbf notify slack <message> [webhook_url]' "Send alert message to Slack" \
+                'mbf notify telegram <message> [tok] [chat]' "Send alert message to Telegram"
+            ;;
+        alert)    mbf::notify::alert "$@" ;;
+        slack)    mbf::notify::slack "$@" ;;
+        telegram) mbf::notify::telegram "$@" ;;
+        *)
+            mbf::log::error "Unknown command: mbf notify ${sub}"
+            mbf::notify::cli --helper >&2
+            return 1
+            ;;
+    esac
+}

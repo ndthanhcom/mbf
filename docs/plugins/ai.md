@@ -8,8 +8,8 @@
 
 `mbf::ai::detect` selects the first available provider in this order:
 1. **Mainstream Coding & Ops CLIs (Primary)**:
-   - `claude` — Claude Code CLI (`claude -p "<prompt>"`)
    - `agy` — Google Antigravity CLI (`agy -p "<prompt>"`)
+   - `claude` — Claude Code CLI (`claude -p "<prompt>"`)
    - `gemini` — Google Gemini CLI (`gemini -p "<prompt>"`)
    - `codex` — OpenAI Codex CLI (`codex exec "<prompt>"`)
 2. **Secondary Agent / Local Fallbacks**:
@@ -109,8 +109,11 @@ Safe human-in-the-loop command runner: generates a command via `mbf::ai::cmd`, p
 mbf::ai::run "show the 10 largest files in /var/log"
 ```
 
-### CLI Shortcut (`mbf ai`)
+### 8. `mbf::ai::cli [--helper | ask | analyze | run] [args...]`
+Dynamic CLI entrypoint powering `mbf ai` (invoked by `bin/mbf` and automatically stripped by `mbf export` when not called in scripts). Calling `mbf::ai::cli --helper` prints the essential CLI commands injected into `mbf` help and shell tab-completion:
+
 ```bash
-tail -n 100 /var/log/nginx/error.log | mbf ai analyze -
-mbf ai ask-json 'Return {"ok":true}'
+mbf ai ask "Explain Nginx proxy_read_timeout"
+tail -n 100 /var/log/nginx/error.log | mbf ai analyze - "Diagnose 502 errors"
+mbf ai run "show the 10 largest files in /var/log"
 ```

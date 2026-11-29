@@ -104,6 +104,51 @@ function test_deploy_full_lifecycle_shared_symlink_rollback_and_cleanup() {
     assert_eq "yes" "$([ -d "$rel3" ] && echo yes || echo no)" "Latest release within keep count should remain"
 }
 
+function test_deploy_run_script_in_script_and_from_cli() {
+    local work_dir deploy_path hook_script cli_deploy_script
+    mbf::exec::tmpdir work_dir
+    deploy_path="${work_dir}/webapp"
+    hook_script="${work_dir}/post_build_hook.sh"
+    cli_deploy_script="${work_dir}/my_deploy.sh"
+
+    cat <<'EOF' > "${MBF_MOCK_BIN}/ssh"
+#!/usr/bin/env bash
+printf 'ssh %s\n' "$*" >> "${MBF_MOCK_LOG}"
+last="${!#}"
+bash -c "$last"
+EOF
+    chmod +x "${MBF_MOCK_BIN}/ssh"
+
+    cat <<'EOF' > "$hook_script"
+#!/usr/bin/env bash
+source "$(mbf --init)"
+mbf::use str
+slug="$(mbf::str::slugify "${1:-Prod Hook}")"
+printf '%s|%s\n' "$slug" "${MBF_RELEASE_PATH:-unset}" > HOOK_RESULT.txt
+EOF
+
+    mbf::deploy::setup "deploy@web-01" "$deploy_path"
+    local rel
+    rel="$(mbf::deploy::prepare "deploy@web-01" "$deploy_path" "20261129_100000")"
+    mbf::deploy::run "deploy@web-01" "$rel" "$hook_script" "Warm Cache V1"
+    mbf::deploy::run "deploy@web-01" "$rel" sh -c 'printf "CMD_OK\n" > CMD_RESULT.txt'
+    mbf::deploy::symlink "deploy@web-01" "$deploy_path" "$rel"
+
+    assert_eq "warm-cache-v1|${rel}" "$(cat "${rel}/HOOK_RESULT.txt")"
+    assert_eq "CMD_OK" "$(cat "${rel}/CMD_RESULT.txt")"
+
+    bash "${MBF_HOME}/bin/mbf" deploy run "deploy@web-01" "$deploy_path" "$hook_script" "CLI Migration"
+    assert_eq "cli-migration|${deploy_path}/current" "$(cat "${deploy_path}/current/HOOK_RESULT.txt")"
+
+    cat <<'EOF' > "$cli_deploy_script"
+#!/usr/bin/env bash
+printf 'LOCAL_DEPLOY_SCRIPT_RAN:%s\n' "${1:-ok}"
+EOF
+    chmod +x "$cli_deploy_script"
+    assert_eq "LOCAL_DEPLOY_SCRIPT_RAN:--dry-run" "$(bash "${MBF_HOME}/bin/mbf" deploy "$cli_deploy_script" --dry-run)"
+    assert_contains "$(bash "${MBF_HOME}/bin/mbf" deploy releases "deploy@web-01" "$deploy_path")" "* 20261129_100000 (current)"
+}
+
 function test_deploy_fetch_git_upload_release_and_dryrun() {
     local work_dir build_dir
     mbf::exec::tmpdir work_dir

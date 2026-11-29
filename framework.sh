@@ -144,9 +144,10 @@ function _mbf_resolve_path() {
         fi
     fi
 
-    # 2. Custom extension directories (MBF_EXT_PATH + caller script's lib/ and plugins/ + user plugins dir)
-    local user_plugins="${MBF_USER_PLUGINS_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf/plugins}"
-    local search_dirs="${MBF_EXT_PATH:+${MBF_EXT_PATH}:}${caller_dir}/lib:${caller_dir}/plugins:${user_plugins}"
+    # 2. Custom extension directories (MBF_EXT_PATH + caller script's lib/ and plugins/ + user data/plugins dirs)
+    local user_data="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
+    local user_plugins="${MBF_USER_PLUGINS_DIR:-${user_data}/plugins}"
+    local search_dirs="${MBF_EXT_PATH:+${MBF_EXT_PATH}:}${caller_dir}/lib:${caller_dir}/plugins:${user_plugins}:${user_data}"
     local -a _ext_dirs=()
     local ext_dir sub
     IFS=':' read -r -a _ext_dirs <<< "$search_dirs"

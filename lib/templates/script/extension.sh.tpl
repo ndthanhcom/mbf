@@ -38,3 +38,18 @@ function mbf::{{MODULE_NAME}}::run() {
     mbf::log::debug_ext "Executing mbf::{{MODULE_NAME}}::run for target='$target'"
     mbf::exec::run echo "Running {{MODULE_NAME}} on $target"
 }
+
+# Optional: Uncomment to expose `mbf {{MODULE_NAME}} <subcmd>` on the mbf CLI (live auto-completed!)
+# function mbf::{{MODULE_NAME}}::cli() {
+#     local sub="${1:-}"
+#     shift 1 2>/dev/null || true
+#     case "$sub" in
+#         ""|--helper)
+#             printf '  %-43s %s\n' \
+#                 "mbf {{MODULE_NAME}} run <target>" "Run {{MODULE_NAME}} action on target"
+#             ;;
+#         # --complete) ... optional custom dynamic completion receiving <cword> <words...>
+#         run) mbf::{{MODULE_NAME}}::run "$@" ;;
+#         *)   mbf::log::error "Unknown command: mbf {{MODULE_NAME}} ${sub}"; mbf::{{MODULE_NAME}}::cli --helper >&2; return 1 ;;
+#     esac
+# }

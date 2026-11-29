@@ -55,7 +55,7 @@ function mbf::doctor::run() {
         done
 
         # Check function naming convention (`*::${mod_tag}::*` or `_mbf_${mod_tag}_*`)
-        local fn_name
+        local fn_name has_cli_fn=0
         while IFS= read -r fn_name; do
             [ -z "$fn_name" ] && continue
             if [[ "$fn_name" != *"::${mod_tag}::"* ]] && [[ "$fn_name" != "_mbf_${mod_tag}_"* ]]; then
@@ -63,8 +63,34 @@ function mbf::doctor::run() {
                 errors=$((errors + 1))
             else
                 printf '[OK]   Function convention: %s\n' "$fn_name"
+                [ "$fn_name" == "mbf::${mod_tag}::cli" ] && has_cli_fn=1
             fi
         done < <(grep -E '^[[:space:]]*function[[:space:]]+[a-zA-Z0-9_:]+' "$target" | sed -E 's/^[[:space:]]*function[[:space:]]+([a-zA-Z0-9_:]+).*/\1/')
+
+        # Validate optional CLI entrypoint (`mbf::<mod>::cli --helper`)
+        if [ "$has_cli_fn" -eq 1 ]; then
+            case "$mod_tag" in
+                init|new|list|plugin|doctor|export|remote|version|test|completion|__complete)
+                    mbf::log::error "CLI plugin name '$mod_tag' collides with reserved core 'mbf $mod_tag' command"
+                    errors=$((errors + 1))
+                    ;;
+                *)
+                    local helper_out=""
+                    helper_out="$(
+                        # shellcheck disable=SC1090,SC1091
+                        MBF_NO_UPDATE_CHECK=1 MBF_EXT_PATH="${script_dir}:${script_dir}/..${MBF_EXT_PATH:+:${MBF_EXT_PATH}}" source "${MBF_HOME}/framework.sh"
+                        # shellcheck disable=SC1090
+                        source "$target" && "mbf::${mod_tag}::cli" --helper 2>/dev/null
+                    )" || true
+                    if [ -n "$helper_out" ]; then
+                        printf '[OK]   CLI extension: mbf::%s::cli --helper\n' "$mod_tag"
+                    else
+                        mbf::log::error "mbf::${mod_tag}::cli --helper returned empty output (must print available CLI commands)"
+                        errors=$((errors + 1))
+                    fi
+                    ;;
+            esac
+        fi
     fi
 
     # 2. Check `mbf::use` statements and resolve every library or plugin

@@ -80,12 +80,8 @@ function cmd_release() {
         mbf::deploy::shared    "$host" "$DEPLOY_PATH" "$rel"
         mbf::deploy::writable  "$host" "$rel"
 
-        # Application build step (runs over the multiplexed SSH session)
-        mbf::ssh::run_bash "$host" '
-            set -eu
-            cd "$1"
-            composer install --no-dev --optimize-autoloader
-        ' "$rel"
+        # Application build & hook step inside $rel (runs local MBF script or remote command)
+        mbf::deploy::run "$host" "$rel" composer install --no-dev --optimize-autoloader
 
         # Atomic symlink swap (`ln -s` + `mv -Tf`) — zero 404/502 window
         mbf::deploy::symlink "$host" "$DEPLOY_PATH" "$rel"
@@ -125,15 +121,16 @@ mbf::args::dispatch "cmd" "$@"
 ### Usage
 
 ```bash
-# Preview the entire rollout safely
-./deploy.sh release --branch v2.4.0 --dry-run
+# Preview the entire rollout safely (directly or via `mbf deploy`)
+mbf deploy ./deploy.sh release --branch v2.4.0 --dry-run
 
 # Deploy atomically to all nodes
-./deploy.sh release --branch v2.4.0
+mbf deploy ./deploy.sh release --branch v2.4.0
 
-# Inspect active & previous releases
-./deploy.sh releases
+# Run an ad-hoc migration or local MBF hook script inside /var/www/shop/current from the CLI
+mbf deploy run deploy@web-01.example.com /var/www/shop ./hooks/warm_cache.sh
 
-# Instant <1s rollback if needed
-./deploy.sh rollback
+# Inspect active & previous releases or roll back instantly from the CLI
+mbf deploy releases deploy@web-01.example.com /var/www/shop
+mbf deploy rollback deploy@web-01.example.com /var/www/shop
 ```

@@ -75,6 +75,27 @@ Atomically switches `<deploy_path>/current` back to the previous older release (
 ### `mbf::deploy::releases <host> <deploy_path>`
 Lists releases on `<host>` in reverse chronological order, marking the active release with `* <id> (current)`.
 
+### `mbf::deploy::run <host> <release_or_deploy_path> <local_script.sh|remote_cmd> [args...]`
+Executes a build/migration/hook script or command inside `<release_or_deploy_path>` (automatically entering `<path>/current` when `<path>` is the root `<deploy_path>`, and exporting `MBF_RELEASE_PATH` on the remote host):
+- If `<local_script.sh>` exists locally (including scripts using `mbf::use` and 3rd-party plugins), it is automatically tree-shaken via `mbf::exporter::run` and streamed agentlessly over SSH.
+- Otherwise, `<remote_cmd> [args...]` runs directly inside the remote release directory over SSH.
+
+### `mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases] [args...]`
+Dynamic CLI entrypoint and live tab-completion provider for `mbf deploy` (automatically stripped by `mbf export` when unused in standalone scripts):
+
+```bash
+# 1. Execute a local deployment script directly from the CLI
+mbf deploy ./deploy_shop.sh --dry-run
+
+# 2. Run a local MBF hook script or remote command inside /var/www/shop/current
+mbf deploy run deploy@web-01.example.com /var/www/shop ./hooks/migrate.sh
+mbf deploy run deploy@web-01.example.com /var/www/shop php artisan config:cache
+
+# 3. Inspect remote releases or roll back instantly
+mbf deploy releases deploy@web-01.example.com /var/www/shop
+mbf deploy rollback deploy@web-01.example.com /var/www/shop
+```
+
 ---
 
 ## Complete Example
@@ -107,6 +128,7 @@ rel="$(mbf::deploy::prepare "$HOST" "$DEPLOY_PATH")"
 mbf::deploy::fetch_git "$HOST" "$rel" "git@github.com:acme/shop.git" "main"
 mbf::deploy::shared    "$HOST" "$DEPLOY_PATH" "$rel"
 mbf::deploy::writable  "$HOST" "$rel"
+mbf::deploy::run       "$HOST" "$rel" ./hooks/post_build.sh
 mbf::deploy::symlink   "$HOST" "$DEPLOY_PATH" "$rel"
 mbf::deploy::cleanup   "$HOST" "$DEPLOY_PATH" 5
 ```

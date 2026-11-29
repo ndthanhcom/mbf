@@ -18,7 +18,7 @@ runs:
         chmod +x "${{ github.action_path }}/bin/mbf" "${{ github.action_path }}/framework.sh" 2>/dev/null || true
         echo "MBF_HOME=${{ github.action_path }}" >> "$GITHUB_ENV"
         echo "${{ github.action_path }}/bin" >> "$GITHUB_PATH"
-        bash "${{ github.action_path }}/bin/mbf" --version
+        bash "${{ github.action_path }}/bin/mbf" version
 
     - name: Install optional MBF user plugins
       if: ${{ inputs.plugins != '' }}

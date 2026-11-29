@@ -111,4 +111,142 @@ EOF
     unset MBF_USER_DATA_DIR MBF_USER_PLUGINS_DIR
 }
 
+function test_local_dir_cli_plugin_libs_and_standalone_export() {
+    local work_dir data_dir local_pkg proj_dir bundle_dir
+    mbf::exec::tmpdir work_dir
+    data_dir="${work_dir}/user_data"
+    local_pkg="${work_dir}/mbf-git-local"
+    proj_dir="${work_dir}/my_project"
+    bundle_dir="${work_dir}/exported_bundle"
+    mkdir -p "${local_pkg}/lib" "${local_pkg}/plugins" "${local_pkg}/templates/git" "$proj_dir"
+
+    export MBF_USER_DATA_DIR="$data_dir"
+    export MBF_USER_PLUGINS_DIR="${data_dir}/plugins"
+
+    cat <<'EOF' > "${local_pkg}/lib/semver.sh"
+#!/usr/bin/env bash
+# @mbf-module: semver
+# @mbf-api: 1
+# mbf:requires log
+function mbf::semver::bump_patch() {
+    local v="${1#v}"
+    local maj min pat
+    IFS='.' read -r maj min pat <<< "$v"
+    printf 'v%s.%s.%s\n' "$maj" "$min" "$((pat + 1))"
+}
+EOF
+
+    cat <<'EOF' > "${local_pkg}/plugins/git.sh"
+#!/usr/bin/env bash
+# @mbf-module: git
+# @mbf-api: 1
+# mbf:requires log exec semver template
+
+# mbf:state_start
+MBF_REQUIREMENTS="git"
+# mbf:state_end
+
+function mbf::git::next_tag() {
+    local cur="${1:-v1.0.0}"
+    mbf::semver::bump_patch "$cur"
+}
+
+function mbf::git::write_note() {
+    local out_file="$1"
+    local tag="$2"
+    mbf::template::render "git/note.tpl" "$out_file" "TAG=${tag}"
+}
+
+function mbf::git::cli() {
+    local sub="${1:-}"
+    shift 1 2>/dev/null || true
+    case "$sub" in
+        ""|--helper)
+            printf '  %-43s %s\n' \
+                "mbf git next-tag [ver]" "Calculate next patch release tag" \
+                "mbf git status" "Show short git status"
+            ;;
+        next-tag) mbf::git::next_tag "${1:-v1.0.0}" ;;
+        status)   printf 'GIT_STATUS_CLEAN\n' ;;
+        *)        mbf::log::error "Unknown command: mbf git ${sub}"; return 1 ;;
+    esac
+}
+EOF
+
+    cat <<'EOF' > "${local_pkg}/templates/git/note.tpl"
+# @mbf-vars: TAG
+RELEASE_NOTE={{TAG}}
+EOF
+
+    local add_out
+    add_out="$(bash "${MBF_HOME}/bin/mbf" plugin add "$local_pkg" 2>&1)"
+    assert_contains "$add_out" "Injected CLI commands for 'mbf git'"
+    assert_contains "$add_out" "mbf git next-tag"
+    assert_file_exists "${data_dir}/lib/semver.sh"
+    assert_file_exists "${data_dir}/plugins/git.sh"
+    assert_file_exists "${data_dir}/templates/git/note.tpl"
+
+    assert_contains "$(bash "${MBF_HOME}/bin/mbf")" "mbf git next-tag"
+    assert_contains "$(bash "${MBF_HOME}/bin/mbf" __complete 1 mbf "g")" "git"
+    assert_contains "$(bash "${MBF_HOME}/bin/mbf" __complete 2 mbf git "")" "next-tag"
+    assert_contains "$(bash "${MBF_HOME}/bin/mbf" __complete 3 mbf plugin remove "")" "mbf-git-local"
+
+    assert_eq "v1.2.4" "$(bash "${MBF_HOME}/bin/mbf" git next-tag v1.2.3)"
+
+    sed -i.bak 's/GIT_STATUS_CLEAN/GIT_STATUS_REFRESHED/' "${local_pkg}/plugins/git.sh" && rm -f "${local_pkg}/plugins/git.sh.bak"
+    bash "${MBF_HOME}/bin/mbf" plugin update "mbf-git-local" >/dev/null 2>&1
+    assert_eq "GIT_STATUS_REFRESHED" "$(bash "${MBF_HOME}/bin/mbf" git status)"
+
+    cat <<'EOF' > "${proj_dir}/cut_release.sh"
+#!/usr/bin/env bash
+source "$(mbf --init)"
+mbf::strict
+mbf::use args git
+
+function _rel_cmd_cut() {
+    local base_ver="$1"
+    local out_note="$2"
+    local next_v
+    next_v="$(mbf::git::next_tag "$base_ver")"
+    mbf::git::write_note "$out_note" "$next_v"
+    printf 'CUT=%s\n' "$next_v"
+}
+
+mbf::args::command "cut" "Cut a patch release"
+mbf::args::dispatch "_rel_cmd" "$@"
+EOF
+
+    bash "${MBF_HOME}/bin/mbf" export "${proj_dir}/cut_release.sh" --bundle-dir "$bundle_dir"
+    assert_file_exists "${bundle_dir}/cut_release.sh"
+    assert_file_exists "${bundle_dir}/templates/git/note.tpl"
+    assert_contains "$(cat "${bundle_dir}/INSTALL.md")" "git"
+
+    local exp_body
+    exp_body="$(cat "${bundle_dir}/cut_release.sh")"
+    assert_contains "$exp_body" "function mbf::semver::bump_patch()"
+    assert_contains "$exp_body" "function mbf::git::next_tag()"
+    assert_contains "$exp_body" "function _rel_cmd_cut()"
+    assert_not_contains "$exp_body" "function mbf::git::cli()"
+
+    local note_out="${work_dir}/REL.txt"
+    local standalone_out
+    standalone_out="$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" bash "${bundle_dir}/cut_release.sh" cut "v2.0.5" "$note_out")"
+    assert_eq "CUT=v2.0.6" "$standalone_out"
+    assert_eq "RELEASE_NOTE=v2.0.6" "$(cat "$note_out")"
+
+    local bad_cli="${work_dir}/export.sh"
+    cat <<'EOF' > "$bad_cli"
+#!/usr/bin/env bash
+# @mbf-module: export
+# @mbf-api: 1
+function mbf::export::cli() { printf '  mbf export foo   bad\n'; }
+EOF
+    local doc_rc=0
+    bash "${MBF_HOME}/bin/mbf" doctor "$bad_cli" >/dev/null 2>&1 || doc_rc=$?
+    assert_eq "1" "$doc_rc" "Doctor must reject CLI plugin colliding with core command"
+
+    bash "${MBF_HOME}/bin/mbf" plugin remove "mbf-git-local" >/dev/null
+    unset MBF_USER_DATA_DIR MBF_USER_PLUGINS_DIR
+}
+
 run_test_suite "Manifest-Driven Plugin Manager (tools/plugin.sh)"

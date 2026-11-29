@@ -38,7 +38,8 @@ function test_mbf_cli_list_ranks_new_ext_doctor_and_unknown_cmd() {
     local init_path ver_out
     init_path="$(bash "${MBF_HOME}/bin/mbf" --init)"
     assert_eq "${MBF_HOME}/framework.sh" "$init_path"
-    ver_out="$(bash "${MBF_HOME}/bin/mbf" --version)"
+    assert_eq "${MBF_HOME}/framework.sh" "$(bash "${MBF_HOME}/bin/mbf" init)"
+    ver_out="$(bash "${MBF_HOME}/bin/mbf" version)"
     assert_eq "mbf v1.0.0" "$ver_out"
 
     local list_out
@@ -71,8 +72,19 @@ function test_mbf_cli_list_ranks_new_ext_doctor_and_unknown_cmd() {
 
 function test_public_api_contract_matches_documentation() {
     # Every public `mbf::*` function in framework.sh, lib/*.sh, and plugins/*.sh
-    # must be documented in docs/LIBRARIES.md or docs/PLUGINS.md AND in its
+    # must be documented in docs/libraries.md or docs/plugins.md AND in its
     # dedicated per-module guide in docs/libraries/<mod>.md or docs/plugins/<mod>.md.
+    local doc_f upper_docs=""
+    while IFS= read -r doc_f; do
+        [ -n "$doc_f" ] || continue
+        local base_doc
+        base_doc="$(basename "$doc_f")"
+        if [[ "$base_doc" =~ [A-Z] ]]; then
+            upper_docs="${upper_docs} ${base_doc}"
+        fi
+    done < <(find "${MBF_HOME}/docs" -type f -name '*.md')
+    assert_eq "" "${upper_docs# }" "All doc filenames under docs/ must be lowercase:${upper_docs}"
+
     local f fn mod_name guide_file missing="" missing_guide=""
     for f in "${MBF_HOME}/framework.sh" "${MBF_HOME}"/lib/*.sh "${MBF_HOME}"/plugins/*.sh; do
         mod_name="$(basename "$f" .sh)"
@@ -85,7 +97,7 @@ function test_public_api_contract_matches_documentation() {
 
         while IFS= read -r fn; do
             [ -z "$fn" ] && continue
-            if ! grep -Fq "$fn" "${MBF_HOME}/docs/LIBRARIES.md" "${MBF_HOME}/docs/PLUGINS.md"; then
+            if ! grep -Fq "$fn" "${MBF_HOME}/docs/libraries.md" "${MBF_HOME}/docs/plugins.md"; then
                 missing="${missing} ${fn}"
             fi
             if ! grep -Fq "$fn" "$guide_file"; then

@@ -68,3 +68,12 @@ export MBF_MAIL_TO="oncall@example.com"
 
 mbf::notify::alert "Disk Space Alert" "Partition /var is at 94% capacity on prod-db01"
 ```
+
+### 6. `mbf::notify::cli [--helper | alert | slack | telegram] [args...]`
+Dynamic CLI entrypoint powering `mbf notify` (invoked by `bin/mbf` and automatically stripped by `mbf export` when unused in scripts):
+
+```bash
+mbf notify alert "Deploy Complete" "Release 2026.11 is live on prod-web01"
+mbf notify slack "Database backup verified"
+mbf notify telegram "Redis failover triggered"
+```

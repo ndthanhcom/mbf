@@ -180,6 +180,22 @@ function _mbf_export_tree_shake() {
             }
             rest = substr(rest, RSTART + RLENGTH)
         }
+        drest = user_code
+        while (match(drest, /mbf::args::dispatch[[:space:]]+["'"'"']?[a-zA-Z0-9_:]+["'"'"']?/)) {
+            dpfx = substr(drest, RSTART, RLENGTH)
+            sub(/^mbf::args::dispatch[[:space:]]+/, "", dpfx)
+            gsub(/["'"'"']/, "", dpfx)
+            if (dpfx != "") {
+                for (di = 1; di <= fn_count; di++) {
+                    dcand = fn_order[di]
+                    if (index(dcand, dpfx "_") == 1 && !(dcand in needed)) {
+                        needed[dcand] = 1
+                        queue[++q_tail] = dcand
+                    }
+                }
+            }
+            drest = substr(drest, RSTART + RLENGTH)
+        }
 
         # --- Phase 3: Compute transitive closure of reachable functions ---
         if (full_mode == 1) {
@@ -197,6 +213,21 @@ function _mbf_export_tree_shake() {
                         calls[f, callee] = 1
                     }
                     rest = substr(rest, RSTART + RLENGTH)
+                }
+                drest = fn_body[f]
+                while (match(drest, /mbf::args::dispatch[[:space:]]+["'"'"']?[a-zA-Z0-9_:]+["'"'"']?/)) {
+                    dpfx = substr(drest, RSTART, RLENGTH)
+                    sub(/^mbf::args::dispatch[[:space:]]+/, "", dpfx)
+                    gsub(/["'"'"']/, "", dpfx)
+                    if (dpfx != "") {
+                        for (di = 1; di <= fn_count; di++) {
+                            dcand = fn_order[di]
+                            if (index(dcand, dpfx "_") == 1 && dcand != f) {
+                                calls[f, dcand] = 1
+                            }
+                        }
+                    }
+                    drest = substr(drest, RSTART + RLENGTH)
                 }
             }
             # BFS traversal from root functions
@@ -266,20 +297,21 @@ function _mbf_export_write_install_md() {
     } > "$instr_file"
 }
 
-# Copy any built-in MBF templates referenced in the exported script into `<bundle_dir>/templates/`
-# (never overwriting custom project overrides already copied from `<script_dir>/templates/`).
+# Copy any resolved MBF templates (built-in, MBF_TEMPLATE_PATH, or installed 3rd-party plugin templates)
+# referenced in the exported script into `<bundle_dir>/templates/` without overwriting project overrides.
 function _mbf_export_copy_builtin_templates() {
     local bundle_dir="$1"
     local exported_script="$2"
-    local builtin_root="${MBF_HOME}/lib/templates"
-    [ -d "$builtin_root" ] && [ -f "$exported_script" ] || return 1
+    local script_dir="${3:-.}"
+    [ -f "$exported_script" ] || return 1
 
-    local copied=0 tpl_ref
+    mbf::use template
+    local copied=0 tpl_ref resolved_tpl
     while IFS= read -r tpl_ref; do
         [ -n "$tpl_ref" ] || continue
-        if [ -f "${builtin_root}/${tpl_ref}" ] && [ ! -f "${bundle_dir}/templates/${tpl_ref}" ]; then
+        if [ ! -f "${bundle_dir}/templates/${tpl_ref}" ] && resolved_tpl="$(MBF_SCRIPT_DIR="$script_dir" mbf::template::resolve "$tpl_ref" 2>/dev/null)"; then
             mkdir -p "$(dirname "${bundle_dir}/templates/${tpl_ref}")"
-            cp "${builtin_root}/${tpl_ref}" "${bundle_dir}/templates/${tpl_ref}"
+            cp "$resolved_tpl" "${bundle_dir}/templates/${tpl_ref}"
             copied=1
         fi
     done < <(grep -oE '[a-zA-Z0-9_./-]+\.tpl' "$exported_script" 2>/dev/null | LC_ALL=C sort -u || true)
@@ -309,7 +341,7 @@ function _mbf_export_copy_bundle_assets() {
         has_tpls=1
     fi
 
-    if _mbf_export_copy_builtin_templates "$bundle_dir" "${bundle_dir}/${out_name}"; then
+    if _mbf_export_copy_builtin_templates "$bundle_dir" "${bundle_dir}/${out_name}" "$script_dir"; then
         has_tpls=1
     fi
     [ "$has_tpls" -eq 1 ] && copied_assets="${copied_assets} templates/"
@@ -460,9 +492,16 @@ function mbf::exporter::run() {
     local mod_list_out
     mod_list_out="$(_mbf_export_collect_modules "$script_dir" ${_EXP_MODS[@]+"${_EXP_MODS[@]}"})" || return 1
     local -a mod_files=()
-    local mf
+    local mf m_req_line
     while IFS= read -r mf; do
-        [ -n "$mf" ] && mod_files+=("$mf")
+        [ -n "$mf" ] || continue
+        mod_files+=("$mf")
+        while IFS= read -r m_req_line; do
+            m_req_line="${m_req_line%$'\r'}"
+            if [[ "$m_req_line" =~ MBF_REQUIREMENTS=[\"\']([^\"\']+)[\"\'] ]]; then
+                _EXP_SYS_PKGS="${_EXP_SYS_PKGS} ${BASH_REMATCH[1]}"
+            fi
+        done < "$mf"
     done <<< "$mod_list_out"
 
     # 3. Determine output script and optional bundle directory paths
@@ -493,6 +532,8 @@ function mbf::exporter::run() {
     # 5. Copy bundle assets, custom templates, and INSTALL.md if bundle_dir is active
     if [ -n "$bundle_dir" ]; then
         _mbf_export_copy_bundle_assets "$bundle_dir" "$script_dir" "$(basename "$output_script")" "${_EXP_SYS_PKGS# }" "$_EXP_HAS_NODE" "$_EXP_HAS_PYTHON" "$_EXP_HAS_AI" ${_EXP_ASSETS[@]+"${_EXP_ASSETS[@]}"}
+    elif grep -qE '[a-zA-Z0-9_./-]+\.tpl' "$output_script" 2>/dev/null; then
+        mbf::log::info "Note: exported script references .tpl template(s); pass --bundle-dir <dir> to bundle templates with the script"
     fi
     return 0
 }

@@ -474,3 +474,129 @@ done < <(
 '
     mbf::ssh::run_bash "$host" "$list_script" "$deploy_path"
 }
+
+# Execute a local MBF/Bash script (auto-exported agentlessly) or remote command inside
+# `<target_path>` (`<target_path>/current` when present, otherwise `<target_path>`) on `<host>`.
+# Exports `MBF_RELEASE_PATH` on the remote host to the active working directory.
+# Usage: mbf::deploy::run <host> <release_or_deploy_path> <local_script.sh|remote_cmd> [args...]
+function mbf::deploy::run() {
+    local host="${1:-}"
+    local target_path="${2:-}"
+    local cmd_or_script="${3:-}"
+    shift 3 2>/dev/null || true
+
+    if [ -z "$host" ] || [ -z "$target_path" ] || [ -z "$cmd_or_script" ]; then
+        mbf::log::error "mbf::deploy::run: <host>, <path>, and <script.sh|command> are required"
+        return 1
+    fi
+
+    if [ -f "$cmd_or_script" ]; then
+        if mbf::is_dryrun; then
+            mbf::log::info "[DRYRUN] [deploy:${host}] Would export and run local script '${cmd_or_script}' in ${target_path}"
+            return 0
+        fi
+        local payload_src="$cmd_or_script"
+        if grep -qE 'mbf[[:space:]]+--init|mbf[[:space:]]+init|framework\.sh|mbf::use' "$cmd_or_script" 2>/dev/null; then
+            if ! declare -F mbf::exporter::run >/dev/null 2>&1 && [ -f "${MBF_HOME:-}/tools/exporter.sh" ]; then
+                # shellcheck disable=SC1091
+                source "${MBF_HOME}/tools/exporter.sh"
+            fi
+            if declare -F mbf::exporter::run >/dev/null 2>&1; then
+                local tmp_exp
+                mbf::exec::tmpfile tmp_exp || return 1
+                mbf::exporter::run "$cmd_or_script" -o "$tmp_exp" || return 1
+                payload_src="$tmp_exp"
+            fi
+        fi
+
+        local wrapped q_target first_line=""
+        mbf::exec::tmpfile wrapped || return 1
+        printf -v q_target '%q' "$target_path"
+        {
+            IFS= read -r first_line < "$payload_src" || true
+            if [[ "$first_line" == "#!"* ]]; then
+                printf '%s\n' "$first_line"
+            else
+                printf '%s\n' '#!/usr/bin/env bash'
+            fi
+            printf '_mbf_dp=%s\n' "$q_target"
+            printf '[ -d "${_mbf_dp}/current" ] && _mbf_dp="${_mbf_dp}/current"\n'
+            printf 'cd "$_mbf_dp" || exit 1\n'
+            printf 'export MBF_RELEASE_PATH="$_mbf_dp"\n'
+            printf 'unset _mbf_dp\n'
+            if [[ "$first_line" == "#!"* ]]; then
+                tail -n +2 "$payload_src"
+            else
+                cat "$payload_src"
+            fi
+        } > "$wrapped"
+        mbf::ssh::exec_script "$host" "$wrapped" "$@"
+        return $?
+    fi
+
+    if mbf::is_dryrun; then
+        mbf::log::info "[DRYRUN] [deploy:${host}] Would run in ${target_path}: ${cmd_or_script}${*:+ $*}"
+        return 0
+    fi
+
+    local remote_runner='
+set -eu
+target_path="$1"
+shift
+if [ -d "${target_path}/current" ]; then
+    target_path="${target_path}/current"
+fi
+cd "$target_path"
+export MBF_RELEASE_PATH="$target_path"
+"$@"
+'
+    mbf::ssh::run_bash "$host" "$remote_runner" "$target_path" "$cmd_or_script" "$@"
+}
+
+# CLI entrypoint for `mbf deploy` (invoked dynamically by `bin/mbf`; `--helper` prints essential CLI commands)
+# Usage: mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases] [args...]
+function mbf::deploy::cli() {
+    local sub="${1:-}"
+    shift 1 2>/dev/null || true
+
+    case "$sub" in
+        ""|--helper)
+            printf '  %-43s %s\n' \
+                'mbf deploy <script.sh> [args...]' "Execute a local MBF deployment script" \
+                'mbf deploy run <host> <path> <cmd|file.sh>' "Run a script or command in remote release over SSH" \
+                'mbf deploy rollback <host> <path> [id]' "Roll back current symlink to previous or target release" \
+                'mbf deploy releases <host> <path>' "List deployed releases and active current target"
+            ;;
+        --complete)
+            local cword="${1:-2}"
+            shift 1 2>/dev/null || true
+            local -a words=("$@")
+            local cur="${words[$cword]:-}"
+            local action="${words[2]:-}"
+            if [ "$cword" -eq 2 ]; then
+                compgen -W "run rollback releases" -- "$cur"
+                compgen -f -X '!*.sh' -- "$cur"
+            elif [ "$cword" -eq 3 ] && [[ "$action" =~ ^(run|rollback|releases)$ ]]; then
+                if [ -r "${HOME:-}/.ssh/config" ]; then
+                    local hosts
+                    hosts="$(awk '/^[[:space:]]*Host[[:space:]]+/ {for(i=2;i<=NF;i++) if($i !~ /[*?]/) print $i}' "${HOME}/.ssh/config" 2>/dev/null)"
+                    compgen -W "$hosts" -- "$cur"
+                fi
+            elif [ "$cword" -eq 5 ] && [ "$action" == "run" ]; then
+                compgen -f -X '!*.sh' -- "$cur"
+            fi
+            ;;
+        run)      mbf::deploy::run "$@" ;;
+        rollback) mbf::deploy::rollback "$@" ;;
+        releases) mbf::deploy::releases "$@" ;;
+        *)
+            if [ -f "$sub" ]; then
+                bash "$sub" "$@"
+                return $?
+            fi
+            mbf::log::error "Unknown command or missing script: mbf deploy ${sub}"
+            mbf::deploy::cli --helper >&2
+            return 1
+            ;;
+    esac
+}

@@ -19,6 +19,7 @@ Connects `mbf` scripts to AI CLIs (`agy`, `claude`, `gemini`, `codex`, `hermes`,
 - `mbf::ai::analyze <file_or_dash_or_text> [instruction]` — Send a log file, piped `stdin` (`-`), or text to the AI provider for root-cause analysis.
 - `mbf::ai::cmd "<task_description>"` — Request a raw executable bash command (markdown fences stripped).
 - `mbf::ai::run "<task_description>"` — Safe human-in-the-loop command runner (`mbf::ai::cmd` + `mbf::exec::confirm` + `mbf::exec::run`).
+- `mbf::ai::cli [--helper | ask | analyze | run] [...]` — Dynamic CLI entrypoint for `mbf ai` (tree-shaken out on `mbf export`).
 
 ```bash
 mbf::use ai
@@ -38,9 +39,11 @@ Implements Capistrano / Deployer.php-style atomic symlink deployments over SSH (
 - `mbf::deploy::prepare <host> <deploy_path> [release_id]` — Create timestamped release directory and print its path.
 - `mbf::deploy::fetch_git <host> <release_path> <repo_url> [branch]` / `mbf::deploy::upload_release <host> <local_dir> <release_path> [rsync_args...]` — Populate release via Git or CI artifact rsync.
 - `mbf::deploy::shared <host> <deploy_path> <release_path>` / `mbf::deploy::writable <host> <release_path> [mode]` — Symlink shared files/dirs and apply writable permissions.
+- `mbf::deploy::run <host> <path> <script.sh|cmd> [args...]` — Execute a local MBF/Bash script (auto-exported agentlessly) or remote command inside `<path>/current` or `<release_path>` over SSH.
 - `mbf::deploy::symlink <host> <deploy_path> <release_path>` — Atomically switch `current` symlink (`mv -Tf`).
 - `mbf::deploy::cleanup <host> <deploy_path> [keep]` — Prune old releases while protecting active `current`.
 - `mbf::deploy::rollback <host> <deploy_path> [release_id]` / `mbf::deploy::releases <host> <deploy_path>` — Instant rollback and release listing.
+- `mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases] [...]` — Dynamic CLI entrypoint & completion provider for `mbf deploy`.
 
 ```bash
 mbf::use ssh deploy
@@ -64,6 +67,7 @@ Sends operational notifications via Email, Slack, Telegram, and HMAC-SHA256 sign
 - `mbf::notify::telegram <message> [bot_token] [chat_id]` — Send message via Telegram Bot API.
 - `mbf::notify::webhook <job_id> <step> <status> <message> [webhook_url]` — POST an HMAC-SHA256 signed JSON event to `MBF_SAAS_WEBHOOK_URL`.
 - `mbf::notify::alert <title> <message>` — Broadcast alert to all configured channels (`MBF_SLACK_WEBHOOK`, `MBF_TELEGRAM_*`, `MBF_MAIL_TO`).
+- `mbf::notify::cli [--helper | alert | slack | telegram] [...]` — Dynamic CLI entrypoint for `mbf notify`.
 
 ```bash
 mbf::use notify
@@ -116,11 +120,12 @@ mbf::backup::prune "/var/backups" 7
 Domain-specific or OS-specific plugins and extended scripts (such as Linux server audit/hardening or web-stack packs) live in separate repositories and are managed via `.installed_plugins` with automatic `README.md` manifest & `mbf-compat` version checking:
 
 ```bash
-mbf plugin add github.com/<owner>/<repo>         # Install plugin/script repo (checks mbf-compat)
+mbf plugin add github.com/<owner>/<repo>         # Install from GitHub or Git URL (checks mbf-compat)
+mbf plugin add ./my-local-plugin                 # Install a local plugin/library directory (manifest or auto-discovered)
 mbf plugin list                                  # List tracked installed packages
-mbf plugin update [package_name]                 # Update one or all installed git repos
+mbf plugin update [package_name]                 # Update Git repos or re-sync local plugin directories
 mbf plugin run <package_name> <script.sh> [...]  # Execute an extended script from an installed repo
-mbf plugin remove <package_name>                 # Cleanly remove package, plugins & templates
+mbf plugin remove <package_name>                 # Cleanly remove package, libs, plugins & templates
 ```
 
-See [`docs/EXTENDING.md`](EXTENDING.md) for the `README.md` manifest table specification.
+See [`docs/extending.md`](extending.md) for the CLI extension contract (`mbf::<mod>::cli`) and `README.md` manifest table specification.

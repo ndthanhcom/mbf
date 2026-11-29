@@ -415,3 +415,26 @@ function mbf::ai::run() {
 
     mbf::exec::run bash -c "$suggested"
 }
+
+# CLI entrypoint for `mbf ai` (invoked dynamically by `bin/mbf`; `--helper` prints essential CLI commands)
+# Usage: mbf::ai::cli [--helper | ask | analyze | run] [args...]
+function mbf::ai::cli() {
+    local sub="${1:-}"
+    shift 1 2>/dev/null || true
+    case "$sub" in
+        ""|--helper)
+            printf '  %-43s %s\n' \
+                'mbf ai ask "<prompt>" [file|-]' "Query AI with secret redaction & optional context" \
+                'mbf ai analyze <file|-> [prompt]' "Analyze logs or stdin and suggest fixes" \
+                'mbf ai run "<task>"' "Generate a shell command and confirm before running"
+            ;;
+        ask)     mbf::ai::ask "$@" ;;
+        analyze) mbf::ai::analyze "$@" ;;
+        run)     mbf::ai::run "$@" ;;
+        *)
+            mbf::log::error "Unknown command: mbf ai ${sub}"
+            mbf::ai::cli --helper >&2
+            return 1
+            ;;
+    esac
+}

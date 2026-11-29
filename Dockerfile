@@ -20,4 +20,3 @@ ENV MBF_HOME=/opt/mbf \
     PATH="/opt/mbf/bin:${PATH}"
 
 ENTRYPOINT ["mbf"]
-CMD ["--help"]

@@ -3,136 +3,272 @@
 # mbf CLI — Micro Bash Framework command-line interface
 # ==============================================================================
 
-MBF_HOME="${MBF_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+if [ -z "${MBF_HOME:-}" ]; then
+    _mbf_bin_dir="${BASH_SOURCE[0]%/*}"
+    [ "$_mbf_bin_dir" == "${BASH_SOURCE[0]}" ] && _mbf_bin_dir="."
+    MBF_HOME="$(cd "${_mbf_bin_dir}/.." && pwd)"
+    unset _mbf_bin_dir
+fi
 export MBF_HOME
 
-function mbf_cli_help() {
-    cat <<EOF
-mbf — Micro Bash Framework CLI
+function _mbf_is_core_cmd() {
+    case "$1" in
+        init|--init|new|list|plugin|doctor|export|remote|version|test|completion|__complete)
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
 
-Usage:
-  mbf --init | init                           Print path to framework.sh for sourcing:
-                                              source "\$(mbf --init)"
-  mbf version [check|update|change|list]      Show version, check updates, update, list tags, or change tag
-  mbf export <script.sh> [-o <out>] [--bundle-dir <dir>] [--full-module]
-                                              Export standalone script or full app bundle directory
-  mbf doctor <script_or_ext.sh>               Diagnose & validate script, custom extensions & templates
-  mbf remote [--self-remove] <user@host> <script.sh> [-- ...]
-                                              Export & run a local script agentlessly on a remote host via SSH
-  mbf ai <ask|ask-json|analyze|cmd|run|detect> [...]
-                                              Run AI log analysis, JSON queries, or safe command generation
-  mbf test [filter]                           Run the mbf automated test suite
-  mbf list                                    List available core libraries and plugins
-  mbf plugin <list|add|update|remove|run>     Manage plugin & script repositories (.installed_plugins)
-  mbf new [--ext] <name.sh>                   Create a new mbf script or custom extension scaffold
-  mbf -v | --version                          Print mbf version
-  mbf -h | --help | help                      Show this help message
-EOF
+# Pure-Bash check (zero external grep/basename forks) for `function mbf::<mod>::cli`
+function _mbf_file_has_cli() {
+    local file="$1"
+    local mod="$2"
+    [ -r "$file" ] || return 1
+    local content
+    content="$(<"$file")"
+    [[ "$content" =~ (^|$'\n')[[:space:]]*function[[:space:]]+mbf::${mod}::cli[[:space:]]*(\(\))?[[:space:]]*\{ ]]
+}
+
+# Populate `_MBF_CLI_MODS` and `_MBF_CLI_FILES` in precedence order (zero subshells, zero forks)
+function _mbf_discover_cli_plugins_into() {
+    _MBF_CLI_MODS=()
+    _MBF_CLI_FILES=()
+    local udata="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
+    local uplugins="${MBF_USER_PLUGINS_DIR:-${udata}/plugins}"
+    local search_dirs="${MBF_EXT_PATH:+${MBF_EXT_PATH}:}${uplugins}:${udata}/lib:${MBF_HOME}/plugins"
+    local -a dirs=()
+    local -A seen=()
+    local d sub f mod had_nullglob=0
+
+    shopt -q nullglob && had_nullglob=1
+    shopt -s nullglob
+    IFS=':' read -r -a dirs <<< "$search_dirs"
+    for d in "${dirs[@]}"; do
+        [ -n "$d" ] || continue
+        for sub in "" "/plugins" "/lib"; do
+            [ -d "${d}${sub}" ] || continue
+            for f in "${d}${sub}"/*.sh; do
+                [ -f "$f" ] || continue
+                mod="${f##*/}"
+                mod="${mod%.sh}"
+                [[ "$mod" =~ ^[a-z][a-z0-9_-]*$ ]] || continue
+                _mbf_is_core_cmd "$mod" && continue
+                [ -n "${seen[$mod]:-}" ] && continue
+                if _mbf_file_has_cli "$f" "$mod"; then
+                    seen["$mod"]=1
+                    _MBF_CLI_MODS+=("$mod")
+                    _MBF_CLI_FILES+=("$f")
+                fi
+            done
+        done
+    done
+    [ "$had_nullglob" -eq 0 ] && shopt -u nullglob
+    return 0
+}
+
+function _mbf_render_plugin_cli_help() {
+    local -a _MBF_CLI_MODS=() _MBF_CLI_FILES=()
+    _mbf_discover_cli_plugins_into
+    [ "${#_MBF_CLI_MODS[@]}" -gt 0 ] || return 0
+
+    printf '\nPlugin Commands:\n'
+    local i mod file
+    for ((i = 0; i < ${#_MBF_CLI_MODS[@]}; i++)); do
+        mod="${_MBF_CLI_MODS[$i]}"
+        file="${_MBF_CLI_FILES[$i]}"
+        # Fast path: direct source + `--helper` (zero forks, skips loading framework/dependencies)
+        # shellcheck disable=SC1090
+        if source "$file" 2>/dev/null && declare -F "mbf::${mod}::cli" >/dev/null 2>&1 && "mbf::${mod}::cli" --helper 2>/dev/null; then
+            continue
+        fi
+        # Fallback if a custom plugin's `--helper` relies on framework libraries
+        (
+            # shellcheck disable=SC1091
+            MBF_NO_UPDATE_CHECK=1 source "${MBF_HOME}/framework.sh"
+            mbf::use "$mod" 2>/dev/null && "mbf::${mod}::cli" --helper 2>/dev/null
+        ) || true
+    done
+}
+
+function mbf_cli_help() {
+    printf '%s\n' \
+        'mbf — Micro Bash Framework CLI' \
+        '' \
+        'Core Commands:' \
+        '  mbf init                                    Print path to framework.sh: source "$(mbf --init)"' \
+        '  mbf new [--ext] <name.sh>                   Create a new mbf script or custom extension scaffold' \
+        '  mbf list                                    List available core libraries and plugins' \
+        '  mbf plugin <list|add|update|remove|run>     Manage local or Git plugin & library packages' \
+        '  mbf doctor <script_or_ext.sh>               Diagnose & validate script, extensions & templates' \
+        '  mbf export <script.sh> [-o <out>] [--bundle-dir <dir>] [--full-module]' \
+        '                                              Export standalone script or full app bundle directory' \
+        '  mbf remote [--self-remove] <user@host> <script.sh> [-- ...]' \
+        '                                              Export & run a local script agentlessly over SSH' \
+        '  mbf version [check|update|change|list]      Show version, check updates, update, or change tag' \
+        '  mbf test [filter]                           Run the mbf automated test suite'
+    _mbf_render_plugin_cli_help
 }
 
 function _mbf_list_dir() {
     local label="$1"
     local dir="$2"
     printf '%s (%s):\n' "$label" "$dir"
-    local mod_file mod_name fns
+    local mod_file mod_name fns line
     for mod_file in "$dir"/*.sh; do
         [ -f "$mod_file" ] || continue
-        mod_name="$(basename "$mod_file" .sh)"
-        fns="$(grep -E '^[[:space:]]*function[[:space:]]+mbf::' "$mod_file" | sed -E 's/^[[:space:]]*function[[:space:]]+([a-zA-Z0-9_:]+).*/\1/' | tr '\n' ' ')"
+        mod_name="${mod_file##*/}"
+        mod_name="${mod_name%.sh}"
+        fns=""
+        while IFS= read -r line; do
+            if [[ "$line" =~ ^[[:space:]]*function[[:space:]]+(mbf::[a-zA-Z0-9_:]+) ]]; then
+                fns="${fns}${BASH_REMATCH[1]} "
+            fi
+        done < "$mod_file"
         printf '  %-11s : %s\n' "$mod_name" "$fns"
     done
     printf '\n'
 }
 
+# Dynamic completion engine invoked at `<TAB>` time via `mbf __complete <cword> <words...>`
+function _mbf_cli_complete() {
+    local cword="${1:-1}"
+    shift 1 2>/dev/null || true
+    local -a words=("$@")
+    local cur="${words[$cword]:-}"
+    local prev="${words[$((cword - 1))]:-}"
+    local cmd="${words[1]:-}"
+
+    local -a _MBF_CLI_MODS=() _MBF_CLI_FILES=()
+    if [ "$cword" -eq 1 ]; then
+        _mbf_discover_cli_plugins_into
+        compgen -W "init new list plugin doctor export remote version test ${_MBF_CLI_MODS[*]}" -- "$cur"
+        return 0
+    fi
+
+    case "$cmd" in
+        version)
+            if [ "$cword" -eq 2 ]; then
+                compgen -W "check update change list" -- "$cur"
+            elif [ "$prev" == "change" ] && [ -d "${MBF_HOME}/.git" ]; then
+                local tags
+                tags="$(git -C "$MBF_HOME" tag -l 2>/dev/null)"
+                compgen -W "$tags" -- "$cur"
+            fi
+            return 0
+            ;;
+        plugin)
+            local p_sub="${words[2]:-}"
+            local udata="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
+            local reg="${udata}/.installed_plugins"
+            if [ "$cword" -eq 2 ]; then
+                compgen -W "list add update remove run" -- "$cur"
+            elif [ "$cword" -eq 3 ] && [ "$p_sub" == "add" ]; then
+                compgen -f -- "$cur"
+            elif [ "$cword" -eq 3 ] && [[ "$p_sub" =~ ^(update|remove|run)$ ]] && [ -f "$reg" ]; then
+                local pkgs="" r_name
+                while IFS='|' read -r r_name _; do
+                    [[ -z "$r_name" || "$r_name" == \#* ]] && continue
+                    pkgs="${pkgs} ${r_name}"
+                done < "$reg"
+                compgen -W "$pkgs" -- "$cur"
+            elif [ "$cword" -eq 4 ] && [ "$p_sub" == "run" ] && [ -f "$reg" ]; then
+                local pkg="${words[3]:-}"
+                local -a r_cols=()
+                while IFS='|' read -r -a r_cols; do
+                    if [ "${r_cols[0]:-}" == "$pkg" ]; then
+                        compgen -W "${r_cols[6]//,/ }" -- "$cur"
+                        break
+                    fi
+                done < "$reg"
+            fi
+            return 0
+            ;;
+        export)
+            if [[ "$cur" == -* ]]; then
+                compgen -W "-o --bundle-dir --full-module" -- "$cur"
+            elif [ "$prev" == "-o" ] || [ "$prev" == "--bundle-dir" ]; then
+                compgen -f -- "$cur"
+            else
+                compgen -f -X '!*.sh' -- "$cur"
+            fi
+            return 0
+            ;;
+        new)
+            if [[ "$cur" == -* ]]; then
+                compgen -W "--ext" -- "$cur"
+            else
+                compgen -f -- "$cur"
+            fi
+            return 0
+            ;;
+        doctor)
+            compgen -f -X '!*.sh' -- "$cur"
+            return 0
+            ;;
+        remote)
+            if [[ "$cur" == -* ]]; then
+                compgen -W "--self-remove" -- "$cur"
+            elif [ -r "${HOME:-}/.ssh/config" ] && [ "$cword" -le 3 ]; then
+                local hosts
+                hosts="$(awk '/^[[:space:]]*Host[[:space:]]+/ {for(i=2;i<=NF;i++) if($i !~ /[*?]/) print $i}' "${HOME}/.ssh/config" 2>/dev/null)"
+                compgen -W "$hosts" -- "$cur"
+                compgen -f -X '!*.sh' -- "$cur"
+            else
+                compgen -f -X '!*.sh' -- "$cur"
+            fi
+            return 0
+            ;;
+        completion)
+            compgen -W "bash zsh" -- "$cur"
+            return 0
+            ;;
+    esac
+
+    # Dynamic plugin completion: zero-fork fast path via direct source
+    if [[ "$cmd" =~ ^[a-z][a-z0-9_-]*$ ]] && ! _mbf_is_core_cmd "$cmd"; then
+        _mbf_discover_cli_plugins_into
+        local i mod_file=""
+        for ((i = 0; i < ${#_MBF_CLI_MODS[@]}; i++)); do
+            if [ "${_MBF_CLI_MODS[$i]}" == "$cmd" ]; then
+                mod_file="${_MBF_CLI_FILES[$i]}"
+                break
+            fi
+        done
+        [ -n "$mod_file" ] || return 0
+
+        local content
+        content="$(<"$mod_file")"
+        # shellcheck disable=SC1090
+        source "$mod_file" 2>/dev/null || return 0
+        if [[ "$content" =~ (^|$'\n')[[:space:]]*--complete\) ]]; then
+            "mbf::${cmd}::cli" --complete "$cword" "${words[@]}" 2>/dev/null || true
+        elif [ "$cword" -eq 2 ]; then
+            local subs="" c1 c2 c3
+            while read -r c1 c2 c3 _; do
+                if [ "$c1" == "mbf" ] && [ "$c2" == "$cmd" ] && [ -n "$c3" ] && [[ "$c3" != [\<\[\-]* ]]; then
+                    subs="${subs} ${c3}"
+                fi
+            done < <("mbf::${cmd}::cli" --helper 2>/dev/null)
+            compgen -W "$subs" -- "$cur"
+        fi
+    fi
+}
+
 function _mbf_cli_main() {
-    local cmd="${1:-help}"
+    if [ $# -eq 0 ]; then
+        mbf_cli_help
+        return 0
+    fi
+
+    local cmd="$1"
     shift 1 2>/dev/null || true
 
     case "$cmd" in
         --init|init)
             printf '%s\n' "${MBF_HOME}/framework.sh"
-            ;;
-        update)
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/framework.sh"
-            mbf::update "$@"
-            ;;
-        export)
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/framework.sh"
-            mbf::check_update
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/tools/exporter.sh"
-            mbf::exporter::run "$@"
-            ;;
-        doctor)
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/framework.sh"
-            mbf::check_update
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/tools/doctor.sh"
-            mbf::doctor::run "$@"
-            ;;
-        remote)
-            local -a r_flags=()
-            if [ "${1:-}" == "--self-remove" ]; then
-                r_flags+=(--self-remove)
-                shift 1
-            fi
-            local r_host="${1:-}" r_script="${2:-}"
-            shift 2 2>/dev/null || true
-            [ "${1:-}" == "--" ] && shift 1
-            if [ -z "$r_host" ] || [ -z "$r_script" ]; then
-                echo "Usage: mbf remote [--self-remove] <user@host> <script.sh> [-- args...]" >&2
-                return 1
-            fi
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/framework.sh"
-            mbf::use ssh
-            mbf::ssh::exec_script ${r_flags[@]+"${r_flags[@]}"} "$r_host" "$r_script" "$@"
-            ;;
-        ai)
-            local ai_sub="${1:-}"
-            shift 1 2>/dev/null || true
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/framework.sh"
-            mbf::use ai
-            case "$ai_sub" in
-                ask)      mbf::ai::ask "$@" ;;
-                ask-json) mbf::ai::ask_json "$@" ;;
-                analyze)  mbf::ai::analyze "$@" ;;
-                cmd)      mbf::ai::cmd "$@" ;;
-                run)      mbf::ai::run "$@" ;;
-                detect)   mbf::ai::detect ;;
-                *)        echo "Usage: mbf ai <ask|ask-json|analyze|cmd|run|detect> [args...]" >&2; return 1 ;;
-            esac
-            ;;
-        test)
-            bash "${MBF_HOME}/test/run.sh" "$@"
-            ;;
-        list)
-            _mbf_list_dir "Core Libraries" "${MBF_HOME}/lib"
-            _mbf_list_dir "Plugins" "${MBF_HOME}/plugins"
-            local udir="${MBF_USER_PLUGINS_DIR:-${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}/plugins}"
-            if [ -d "$udir" ] && compgen -G "${udir}/*.sh" >/dev/null 2>&1; then
-                _mbf_list_dir "User Plugins" "$udir"
-            fi
-            ;;
-        plugin)
-            local p_sub="${1:-list}"
-            shift 1 2>/dev/null || true
-            # shellcheck disable=SC1091
-            MBF_NO_UPDATE_CHECK=1 source "${MBF_HOME}/framework.sh"
-            # shellcheck disable=SC1091
-            source "${MBF_HOME}/tools/plugin.sh"
-            case "$p_sub" in
-                list)      mbf::plugin::list "$@" ;;
-                add)       mbf::plugin::add "$@" ;;
-                update)    mbf::plugin::update "$@" ;;
-                remove|rm) mbf::plugin::remove "$@" ;;
-                run)       mbf::plugin::run "$@" ;;
-                *)         echo "Usage: mbf plugin <list|add|update|remove|run> [...]" >&2; return 1 ;;
-            esac
             ;;
         new)
             local is_ext=0
@@ -166,10 +302,68 @@ function _mbf_cli_main() {
             chmod +x "$target_file" 2>/dev/null || true
             echo "Created $target_file"
             ;;
-        -v|--version)
+        list)
+            _mbf_list_dir "Core Libraries" "${MBF_HOME}/lib"
+            _mbf_list_dir "Plugins" "${MBF_HOME}/plugins"
+            local udata="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
+            local ulibs="${udata}/lib"
+            local udir="${MBF_USER_PLUGINS_DIR:-${udata}/plugins}"
+            if [ -d "$ulibs" ] && compgen -G "${ulibs}/*.sh" >/dev/null 2>&1; then
+                _mbf_list_dir "User Libraries" "$ulibs"
+            fi
+            if [ -d "$udir" ] && compgen -G "${udir}/*.sh" >/dev/null 2>&1; then
+                _mbf_list_dir "User Plugins" "$udir"
+            fi
+            ;;
+        plugin)
+            local p_sub="${1:-list}"
+            shift 1 2>/dev/null || true
             # shellcheck disable=SC1091
             MBF_NO_UPDATE_CHECK=1 source "${MBF_HOME}/framework.sh"
-            printf 'mbf v%s\n' "$(mbf::version)"
+            # shellcheck disable=SC1091
+            source "${MBF_HOME}/tools/plugin.sh"
+            case "$p_sub" in
+                list)      mbf::plugin::list "$@" ;;
+                add)       mbf::plugin::add "$@" ;;
+                update)    mbf::plugin::update "$@" ;;
+                remove|rm) mbf::plugin::remove "$@" ;;
+                run)       mbf::plugin::run "$@" ;;
+                *)         echo "Usage: mbf plugin <list|add|update|remove|run> [...]" >&2; return 1 ;;
+            esac
+            ;;
+        doctor)
+            # shellcheck disable=SC1091
+            source "${MBF_HOME}/framework.sh"
+            mbf::check_update
+            # shellcheck disable=SC1091
+            source "${MBF_HOME}/tools/doctor.sh"
+            mbf::doctor::run "$@"
+            ;;
+        export)
+            # shellcheck disable=SC1091
+            source "${MBF_HOME}/framework.sh"
+            mbf::check_update
+            # shellcheck disable=SC1091
+            source "${MBF_HOME}/tools/exporter.sh"
+            mbf::exporter::run "$@"
+            ;;
+        remote)
+            local -a r_flags=()
+            if [ "${1:-}" == "--self-remove" ]; then
+                r_flags+=(--self-remove)
+                shift 1
+            fi
+            local r_host="${1:-}" r_script="${2:-}"
+            shift 2 2>/dev/null || true
+            [ "${1:-}" == "--" ] && shift 1
+            if [ -z "$r_host" ] || [ -z "$r_script" ]; then
+                echo "Usage: mbf remote [--self-remove] <user@host> <script.sh> [-- args...]" >&2
+                return 1
+            fi
+            # shellcheck disable=SC1091
+            source "${MBF_HOME}/framework.sh"
+            mbf::use ssh
+            mbf::ssh::exec_script ${r_flags[@]+"${r_flags[@]}"} "$r_host" "$r_script" "$@"
             ;;
         version)
             local v_sub="${1:-show}"
@@ -185,6 +379,12 @@ function _mbf_cli_main() {
                 *)        echo "Usage: mbf version [check | update [branch] | change <tag> [--force] | list]" >&2; return 1 ;;
             esac
             ;;
+        test)
+            bash "${MBF_HOME}/test/run.sh" "$@"
+            ;;
+        __complete)
+            _mbf_cli_complete "$@"
+            ;;
         completion)
             local shell_name="${1:-}"
             case "$shell_name" in
@@ -192,60 +392,11 @@ function _mbf_cli_main() {
                     cat <<'EOF'
 # mbf Bash completion — add to ~/.bashrc: eval "$(mbf completion bash)"
 _mbf_completions() {
-    local cur prev cmd
-    cur="${COMP_WORDS[COMP_CWORD]}"
-    prev="${COMP_WORDS[COMP_CWORD-1]}"
-    cmd="${COMP_WORDS[1]:-}"
-
-    if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=( $(compgen -W "init version list plugin new doctor remote ai export test help" -- "$cur") )
-        return 0
-    fi
-
-    case "$cmd" in
-        version)
-            COMPREPLY=( $(compgen -W "check update change list" -- "$cur") )
-            ;;
-        plugin)
-            COMPREPLY=( $(compgen -W "list add update remove run" -- "$cur") )
-            ;;
-        ai)
-            COMPREPLY=( $(compgen -W "ask ask-json analyze cmd run detect" -- "$cur") )
-            ;;
-        completion)
-            COMPREPLY=( $(compgen -W "bash zsh" -- "$cur") )
-            ;;
-        export)
-            if [[ "$cur" == -* ]]; then
-                COMPREPLY=( $(compgen -W "-o --bundle-dir --full-module" -- "$cur") )
-            elif [ "$prev" == "-o" ] || [ "$prev" == "--bundle-dir" ]; then
-                COMPREPLY=( $(compgen -f -- "$cur") )
-            else
-                COMPREPLY=( $(compgen -f -X '!*.sh' -- "$cur") )
-            fi
-            ;;
-        new)
-            if [[ "$cur" == -* ]]; then
-                COMPREPLY=( $(compgen -W "--ext" -- "$cur") )
-            else
-                COMPREPLY=( $(compgen -f -- "$cur") )
-            fi
-            ;;
-        doctor)
-            COMPREPLY=( $(compgen -f -X '!*.sh' -- "$cur") )
-            ;;
-        remote)
-            if [[ "$cur" == -* ]]; then
-                COMPREPLY=( $(compgen -W "--self-remove" -- "$cur") )
-            elif [ -r "$HOME/.ssh/config" ] && [ "$COMP_CWORD" -le 3 ]; then
-                local hosts
-                hosts="$(awk '/^[[:space:]]*Host[[:space:]]+/ {for(i=2;i<=NF;i++) if($i !~ /[*?]/) print $i}' "$HOME/.ssh/config" 2>/dev/null)"
-                COMPREPLY=( $(compgen -W "$hosts" -- "$cur") $(compgen -f -X '!*.sh' -- "$cur") )
-            else
-                COMPREPLY=( $(compgen -f -X '!*.sh' -- "$cur") )
-            fi
-            ;;
-    esac
+    COMPREPLY=()
+    local line
+    while IFS= read -r line; do
+        [ -n "$line" ] && COMPREPLY+=("$line")
+    done < <(mbf __complete "$COMP_CWORD" "${COMP_WORDS[@]}" 2>/dev/null)
 }
 complete -F _mbf_completions mbf
 EOF
@@ -263,10 +414,20 @@ EOF
                     ;;
             esac
             ;;
-        -h|--help|help)
-            mbf_cli_help
-            ;;
         *)
+            if [[ "$cmd" =~ ^[a-z][a-z0-9_-]*$ ]]; then
+                # shellcheck disable=SC1091
+                MBF_NO_UPDATE_CHECK=1 source "${MBF_HOME}/framework.sh"
+                local mod_file=""
+                if mod_file="$(_mbf_resolve_path "$cmd" 2>/dev/null)" && _mbf_file_has_cli "$mod_file" "$cmd"; then
+                    if [ "${1:-}" != "--helper" ] && [ "${1:-}" != "--complete" ]; then
+                        mbf::check_update
+                    fi
+                    mbf::use "$cmd" || return 1
+                    "mbf::${cmd}::cli" "$@"
+                    return $?
+                fi
+            fi
             echo "mbf: unknown command '$cmd'" >&2
             mbf_cli_help >&2
             return 1

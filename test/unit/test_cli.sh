@@ -10,13 +10,38 @@ function test_cli_init_version_help_and_list() {
     init_path="$(bash "$mbf_bin" --init)"
     assert_eq "${MBF_HOME}/framework.sh" "$init_path"
 
-    ver_out="$(bash "$mbf_bin" --version)"
+    ver_out="$(bash "$mbf_bin" version)"
     assert_contains "$ver_out" "mbf v1.0.0"
-    assert_contains "$(bash "$mbf_bin" version)" "mbf v1.0.0"
 
-    help_out="$(bash "$mbf_bin" --help)"
+    # Bare `mbf` (no params) prints Core Commands (with `test` last) + dynamic Plugin Commands
+    help_out="$(bash "$mbf_bin")"
     assert_contains "$help_out" "mbf — Micro Bash Framework CLI"
+    assert_contains "$help_out" "Core Commands:"
+    assert_contains "$help_out" "Plugin Commands:"
     assert_contains "$help_out" "mbf export"
+    assert_contains "$help_out" "mbf ai ask"
+    assert_contains "$help_out" "mbf deploy <script.sh>"
+    assert_contains "$help_out" "mbf notify alert"
+    assert_not_contains "$help_out" "--version"
+    assert_not_contains "$help_out" "--help"
+    assert_not_contains "$help_out" "mbf ai detect"
+    assert_not_contains "$help_out" "mbf notify webhook"
+
+    # Verify `mbf test` is the last command in Core Commands
+    local last_core_line
+    last_core_line="$(printf '%s\n' "$help_out" | awk '/^Core Commands:/{in_c=1; next} /^Plugin Commands:/{in_c=0} in_c && /^  mbf /{last=$0} END{print last}')"
+    assert_contains "$last_core_line" "mbf test [filter]"
+
+    # Redundant flags (-v, --version, -h, --help) were removed
+    local r_rc=0
+    bash "$mbf_bin" --version >/dev/null 2>&1 || r_rc=$?
+    assert_eq "1" "$r_rc" "--version duplicate should be rejected"
+    r_rc=0
+    bash "$mbf_bin" -h >/dev/null 2>&1 || r_rc=$?
+    assert_eq "1" "$r_rc" "-h duplicate should be rejected"
+    r_rc=0
+    bash "$mbf_bin" update >/dev/null 2>&1 || r_rc=$?
+    assert_eq "1" "$r_rc" "top-level update duplicate should be rejected (use mbf version update)"
 
     list_out="$(bash "$mbf_bin" list)"
     assert_contains "$list_out" "Core Libraries"
@@ -132,16 +157,37 @@ EOF
     assert_eq "1" "$rc" "mbf doctor must fail when @mbf-api exceeds current MBF_API_VERSION"
     unset MBF_USER_PLUGINS_DIR
 
-    # Verify `mbf ai detect` CLI shortcut
-    mock_cmd "claude" 0
-    assert_eq "claude" "$(bash "$mbf_bin" ai detect)"
+    # Verify dynamic `mbf ai` and `mbf notify` CLI plugins
+    mock_cmd "agy" 0 "AI_ASK_OK"
+    assert_eq "AI_ASK_OK" "$(bash "$mbf_bin" ai ask "Check health")"
 
-    # Verify `mbf completion <bash|zsh>` outputs valid completion scripts and rejects unknown shells
-    local bash_comp zsh_comp
+    mock_cmd "curl" 0 "ok"
+    MBF_SLACK_WEBHOOK="https://hooks.slack.com/services/T0/B0/X0" bash "$mbf_bin" notify alert "Deploy" "Live" >/dev/null
+    assert_called_with "curl" "https://hooks.slack.com/services/T0/B0/X0"
+
+    # Verify `mbf completion <bash|zsh>` and live `mbf __complete` dynamic completion
+    local bash_comp zsh_comp comp_lvl1 comp_ai comp_deploy
     bash_comp="$(bash "$mbf_bin" completion bash)"
     assert_contains "$bash_comp" "_mbf_completions()"
+    assert_contains "$bash_comp" "mbf __complete"
     assert_contains "$bash_comp" "complete -F _mbf_completions mbf"
     printf '%s\n' "$bash_comp" | bash -n
+
+    comp_lvl1="$(bash "$mbf_bin" __complete 1 mbf "")"
+    assert_contains "$comp_lvl1" "export"
+    assert_contains "$comp_lvl1" "ai"
+    assert_contains "$comp_lvl1" "deploy"
+    assert_contains "$comp_lvl1" "notify"
+
+    comp_ai="$(bash "$mbf_bin" __complete 2 mbf ai "")"
+    assert_contains "$comp_ai" "ask"
+    assert_contains "$comp_ai" "analyze"
+    assert_contains "$comp_ai" "run"
+
+    comp_deploy="$(bash "$mbf_bin" __complete 2 mbf deploy "r")"
+    assert_contains "$comp_deploy" "run"
+    assert_contains "$comp_deploy" "rollback"
+    assert_contains "$comp_deploy" "releases"
 
     zsh_comp="$(bash "$mbf_bin" completion zsh)"
     assert_contains "$zsh_comp" "bashcompinit"
