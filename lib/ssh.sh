@@ -566,11 +566,11 @@ function mbf::ssh::run_many() {
     local rc=0 host
     if [ "${MBF_SSH_PARALLEL:-0}" == "1" ]; then
         local max_jobs="${MBF_SSH_MAX_JOBS:-10}"
-        local -a pids=()
+        local running=0
         for host in "${hosts[@]}"; do
-            if [ "$max_jobs" -gt 0 ] && [ "${#pids[@]}" -ge "$max_jobs" ]; then
-                wait "${pids[0]}" || rc=1
-                pids=("${pids[@]:1}")
+            if [ "$max_jobs" -gt 0 ] && [ "$running" -ge "$max_jobs" ]; then
+                wait -n || rc=1
+                running=$((running - 1))
             fi
             (
                 local out h_rc=0
@@ -580,11 +580,11 @@ function mbf::ssh::run_many() {
                 fi
                 exit "$h_rc"
             ) &
-            pids+=("$!")
+            running=$((running + 1))
         done
-        local pid
-        for pid in "${pids[@]}"; do
-            wait "$pid" || rc=1
+        while [ "$running" -gt 0 ]; do
+            wait -n || rc=1
+            running=$((running - 1))
         done
     else
         for host in "${hosts[@]}"; do

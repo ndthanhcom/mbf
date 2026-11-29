@@ -148,12 +148,30 @@ EOF
     assert_eq "LOCAL_DEPLOY_SCRIPT_RAN:--dry-run" "$(bash "${MBF_HOME}/bin/mbf" deploy "$cli_deploy_script" --dry-run)"
     assert_contains "$(bash "${MBF_HOME}/bin/mbf" deploy releases "deploy@web-01" "$deploy_path")" "* 20261129_100000 (current)"
 
-    # 4. Security: reject path traversal or absolute paths in MBF_DEPLOY_SHARED_DIRS
+    # 4. Security: reject path traversal or absolute paths in MBF_DEPLOY_SHARED_DIRS & MBF_DEPLOY_WRITABLE_DIRS
     MBF_DEPLOY_SHARED_DIRS=("../escape")
     local bad_shared_rc=0
     mbf::deploy::shared "deploy@web-01" "$deploy_path" "$rel" >/dev/null 2>&1 || bad_shared_rc=$?
     assert_eq "1" "$bad_shared_rc" "mbf::deploy::shared must reject '..' traversal paths"
     MBF_DEPLOY_SHARED_DIRS=()
+
+    MBF_DEPLOY_WRITABLE_DIRS=("../escape")
+    local bad_writable_rc=0
+    mbf::deploy::writable "deploy@web-01" "$deploy_path" "$rel" >/dev/null 2>&1 || bad_writable_rc=$?
+    assert_eq "1" "$bad_writable_rc" "mbf::deploy::writable must reject '..' traversal paths"
+    MBF_DEPLOY_WRITABLE_DIRS=()
+
+    # 5. Lock owner token protection & optional MBF_DEPLOY_LOCK_TTL stale-lock recovery
+    mbf::deploy::lock "deploy@web-01" "$deploy_path" "holder-a"
+    assert_eq "yes" "$([ -r "${deploy_path}/.dep/deploy.lock/token" ] && echo yes || echo no)" "lock must record owner token"
+    mbf::deploy::unlock --token "wrong-token" "deploy@web-01" "$deploy_path"
+    assert_eq "yes" "$([ -d "${deploy_path}/.dep/deploy.lock" ] && echo yes || echo no)" "unlock with wrong --token must not remove another holder's lock"
+    # Backdate lock timestamp to simulate a stale lock and reclaim with MBF_DEPLOY_LOCK_TTL=10
+    printf '1000000000\n' > "${deploy_path}/.dep/deploy.lock/ts"
+    MBF_DEPLOY_LOCK_TTL=10 mbf::deploy::lock "deploy@web-01" "$deploy_path" "holder-b"
+    assert_contains "$(cat "${deploy_path}/.dep/deploy.lock/info")" "holder-b"
+    mbf::deploy::unlock "deploy@web-01" "$deploy_path"
+    assert_eq "no" "$([ -d "${deploy_path}/.dep/deploy.lock" ] && echo yes || echo no)" "explicit unlock must release lock"
 }
 
 function test_deploy_fetch_git_upload_release_and_dryrun() {

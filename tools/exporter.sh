@@ -469,8 +469,14 @@ function mbf::exporter::run() {
 
     while [ $# -gt 0 ]; do
         case "$1" in
-            -o|--output)      output_script="$2"; shift 2 ;;
-            -d|--bundle-dir)  bundle_dir="$2"; shift 2 ;;
+            -o|--output)
+                [ $# -ge 2 ] || { mbf::log::error "Export error: $1 requires a file path"; return 1; }
+                output_script="$2"; shift 2
+                ;;
+            -d|--bundle-dir)
+                [ $# -ge 2 ] || { mbf::log::error "Export error: $1 requires a directory path"; return 1; }
+                bundle_dir="$2"; shift 2
+                ;;
             --full-module)    full_module=1; shift 1 ;;
             *)
                 if [ -z "$input_script" ]; then

@@ -2,7 +2,7 @@ name: 'Setup MBF (Micro Bash Framework)'
 description: 'Install MBF on the runner, expose MBF_HOME and bin/mbf on PATH, and optionally install user plugins.'
 inputs:
   plugins:
-    description: 'Optional whitespace- or newline-separated list of plugin git URLs or local paths to install via `mbf plugin add`.'
+    description: 'Optional newline-separated list of plugin git URLs or local paths to install via `mbf plugin add`.'
     required: false
     default: ''
 outputs:

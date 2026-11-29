@@ -84,6 +84,8 @@ while [ $# -gt 1 ]; do shift; done
 if [[ "$1" == *"Respond with ONLY valid raw JSON"* ]]; then
     if [[ "$1" == *"BAD_JSON"* ]]; then
         printf 'Sorry, not json\n'
+    elif [[ "$1" == *"BROKEN_BRACES"* ]]; then
+        printf '{not: valid json}\n'
     else
         printf '```json\n{"severity":"high","restart":true}\n```\n'
     fi
@@ -95,15 +97,18 @@ fi
 EOF
     chmod +x "${MBF_MOCK_BIN}/claude"
 
-    # 1. Secret redaction before sending to LLM (MBF_LOG_REDACT + POSIX ERE Bearer/sk-/ghp_/AKIA/password patterns)
+    # 1. Secret redaction before sending to LLM (MBF_LOG_REDACT + POSIX ERE Bearer/sk-/ghp_/AKIA/quoted+unquoted credentials)
     mbf::log::redact "CUSTOM_SECRET_XYZ"
     local red_out
-    red_out="$(MBF_AI_PROVIDER="claude" mbf::ai::ask "Check Authorization: Bearer eyJhbGciOiJIUzI1NiJ9 sk-proj1234567890abcdef ghp_1234567890abcdefghij AKIAIOSFODNN7EXAMPLE password=myPass123 CUSTOM_SECRET_XYZ")"
+    red_out="$(MBF_AI_PROVIDER="claude" mbf::ai::ask 'Check Authorization: Bearer eyJhbGciOiJIUzI1NiJ9 sk-proj1234567890abcdef ghp_1234567890abcdefghij AKIAIOSFODNN7EXAMPLE password=myPass123 password="QuotedSecret99" "api_key": "JsonKey88" '\''secret'\'': '\''SingleSecret77'\'' CUSTOM_SECRET_XYZ')"
     assert_not_contains "$red_out" "eyJhbGciOiJIUzI1NiJ9"
     assert_not_contains "$red_out" "sk-proj1234567890abcdef"
     assert_not_contains "$red_out" "ghp_1234567890abcdefghij"
     assert_not_contains "$red_out" "AKIAIOSFODNN7EXAMPLE"
     assert_not_contains "$red_out" "myPass123"
+    assert_not_contains "$red_out" "QuotedSecret99"
+    assert_not_contains "$red_out" "JsonKey88"
+    assert_not_contains "$red_out" "SingleSecret77"
     assert_not_contains "$red_out" "CUSTOM_SECRET_XYZ"
     assert_contains "$red_out" "***"
 
@@ -126,6 +131,12 @@ EOF
     local bad_rc=0
     MBF_AI_PROVIDER="claude" mbf::ai::ask_json "BAD_JSON" >/dev/null 2>&1 || bad_rc=$?
     assert_eq "1" "$bad_rc" "ask_json must return 1 on non-JSON response"
+
+    if command -v jq >/dev/null 2>&1; then
+        local broken_rc=0
+        MBF_AI_PROVIDER="claude" mbf::ai::ask_json "BROKEN_BRACES" >/dev/null 2>&1 || broken_rc=$?
+        assert_eq "1" "$broken_rc" "ask_json must reject malformed JSON braces when jq is available"
+    fi
 
     # 4. Safe human-in-the-loop `mbf::ai::run`: cancelled by default in CI, executes with MBF_YES=1
     local cancel_rc=0

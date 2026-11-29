@@ -242,18 +242,19 @@ function mbf::net::download() {
     local hdr
 
     if command -v curl >/dev/null 2>&1; then
-        local -a dl_args=(-fsSL)
+        local -a dl_args=(-fsSL --connect-timeout "${MBF_HTTP_TIMEOUT:-10}" --max-time "${MBF_HTTP_MAX_TIME:-30}")
         for hdr in ${MBF_HTTP_HEADERS[@]+"${MBF_HTTP_HEADERS[@]}"}; do
             dl_args+=(-H "$hdr")
         done
         curl "${dl_args[@]}" "$url" -o "$tmp_dest" || { rm -f "$tmp_dest"; return 1; }
     elif command -v wget >/dev/null 2>&1; then
-        local -a wdl_args=(-qO "$tmp_dest")
+        local -a wdl_args=(-q "--timeout=${MBF_HTTP_TIMEOUT:-10}" -O "$tmp_dest")
         for hdr in ${MBF_HTTP_HEADERS[@]+"${MBF_HTTP_HEADERS[@]}"}; do
             wdl_args+=(--header="$hdr")
         done
         wget "${wdl_args[@]}" "$url" || { rm -f "$tmp_dest"; return 1; }
     else
+        rm -f "$tmp_dest"
         mbf::log::error "mbf::net::download: neither curl nor wget is installed"
         return 1
     fi

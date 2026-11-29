@@ -24,7 +24,7 @@ First production release of MBF — a clean, modular, zero-bloat Bash 4+ framewo
 - **`notify`**, **`cron`**, **`backup`**: Lean operational plugins for alerting, tagged crontabs, and POSIX-safe verified backups.
 
 ### CLI, Tooling & Distribution (`bin/mbf`, `tools/`, CI/CD)
-- **CLI**: `mbf --init`, `version [check|update|change|list]`, `list`, `plugin <list|add|update|remove|run>`, `new [--ext]`, `completion <bash|zsh>`, `doctor`, `remote [--self-remove]`, `ai`, `export`, `test`, `update`, `--version`.
+- **CLI**: `mbf init` (`--init`), `new [--plugin]`, `list`, `plugin <list|add|update|remove|run>`, `doctor`, `export`, `remote [--self-remove]`, `version [check|update|change|list]`, `test`, plus dynamic plugin CLIs (`ai`, `deploy`, `notify`) and live `bash`/`zsh` auto-completion.
 - **Smart Exporter (`tools/exporter.sh`)**: Single-pass POSIX `awk` tree-shaker with Bash >= 4.3 version guard, recursive local `source` inlining, `mbf::init` support, and automatic built-in template bundling.
 - **Hardening & Ergonomics**: Per-user `0700` `MBF_RUNTIME_DIR` defaults (log, lock, state, SSH mux), stdout GitHub Actions annotations (`MBF_LOG_CI=1`), `MBF_SSH_OPTS` in `ssh::upload`/`download`, `mbf::config::set_directive`, `mbf::config::ini_get`/`ini_set`, `--dry-run` `diff -u` config previews, `mbf::args::multi`, combined short flags (`-nv`), and `[env: VAR]` option bindings.
 - **Diagnostics (`tools/doctor.sh`)**: Validates module headers, `# @mbf-api:` compatibility, `# mbf:requires`, templates, and export readiness.

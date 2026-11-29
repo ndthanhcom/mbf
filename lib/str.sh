@@ -28,9 +28,11 @@ function mbf::str::random() {
     local len="${1:-24}"
     local out=""
     if [ -r /dev/urandom ]; then
-        # Read a bounded chunk with `dd` first so `tr` always hits EOF and never
-        # hangs on infinite `/dev/urandom` when SIGPIPE is ignored (e.g. CI runners).
-        out="$(dd if=/dev/urandom bs=64 count=8 2>/dev/null | LC_ALL=C tr -dc 'a-zA-Z0-9' | head -c "$len" || true)"
+        # Read a bounded chunk scaled to `len * 6` (min 512B) so `tr` always hits EOF cleanly
+        # without hanging on SIGPIPE or degrading to `$RANDOM` for long tokens.
+        local bytes=$(( len * 6 ))
+        [ "$bytes" -lt 512 ] && bytes=512
+        out="$(dd if=/dev/urandom bs="$bytes" count=1 2>/dev/null | LC_ALL=C tr -dc 'a-zA-Z0-9' | head -c "$len" || true)"
     fi
     if [ "${#out}" -lt "$len" ]; then
         while [ "${#out}" -lt "$len" ]; do

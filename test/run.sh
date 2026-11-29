@@ -27,7 +27,7 @@ done
 if [ "$JOBS" -gt 1 ] && [ "${#SUITES[@]}" -gt 1 ]; then
     OUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mbf.testrun.XXXXXX")"
     trap 'rm -rf "$OUT_DIR"' EXIT
-    PIDS=()
+    RUNNING=0
     IDX=0
     for test_file in "${SUITES[@]}"; do
         TOTAL_SUITES=$((TOTAL_SUITES + 1))
@@ -39,14 +39,15 @@ if [ "$JOBS" -gt 1 ] && [ "${#SUITES[@]}" -gt 1 ]; then
             bash "$test_file" >"$out_f" 2>&1 || rc=$?
             printf '%d\n' "$rc" >"$rc_f"
         ) &
-        PIDS+=("$!")
-        if [ "${#PIDS[@]}" -ge "$JOBS" ]; then
-            wait "${PIDS[0]}" 2>/dev/null || true
-            PIDS=("${PIDS[@]:1}")
+        RUNNING=$((RUNNING + 1))
+        if [ "$RUNNING" -ge "$JOBS" ]; then
+            wait -n 2>/dev/null || true
+            RUNNING=$((RUNNING - 1))
         fi
     done
-    for pid in "${PIDS[@]}"; do
-        wait "$pid" 2>/dev/null || true
+    while [ "$RUNNING" -gt 0 ]; do
+        wait -n 2>/dev/null || true
+        RUNNING=$((RUNNING - 1))
     done
     for ((i = 1; i <= IDX; i++)); do
         out_f="${OUT_DIR}/$(printf '%03d' "$i").out"

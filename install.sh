@@ -39,6 +39,10 @@ while [ $# -gt 0 ]; do
             VERSION_REF="$2"
             shift 2
             ;;
+        -*)
+            echo "[mbf] Error: unknown option '$1'" >&2
+            exit 1
+            ;;
         *)
             shift 1
             ;;

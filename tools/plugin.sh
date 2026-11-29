@@ -537,7 +537,10 @@ function mbf::plugin::add() {
     local raw_src="" ref="" force=0 name_override=""
     while [ $# -gt 0 ]; do
         case "$1" in
-            --ref)   ref="$2"; shift 2 ;;
+            --ref)
+                [ $# -ge 2 ] || { mbf::log::error "mbf plugin add: --ref requires a branch or tag"; return 1; }
+                ref="$2"; shift 2
+                ;;
             --force) force=1; shift 1 ;;
             *)
                 if [ -z "$raw_src" ]; then

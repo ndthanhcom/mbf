@@ -450,7 +450,8 @@ function mbf::config::load_env() {
         elif [[ "$val" == \'*\' ]] && [ "${#val}" -ge 2 ]; then
             val="${val:1:${#val}-2}"
         else
-            # Trim trailing whitespace on unquoted values
+            # Strip unquoted inline comments (whitespace followed by #) and trailing whitespace
+            val="${val%%[[:space:]]#*}"
             val="${val%"${val##*[![:space:]]}"}"
         fi
 

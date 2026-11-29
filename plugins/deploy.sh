@@ -21,6 +21,7 @@
 #   MBF_DEPLOY_WRITABLE_DIRS  : Array of relative dir paths to chmod in new release
 #   MBF_DEPLOY_WRITABLE_MODE  : Chmod mode for writable dirs (default: 0775)
 #   MBF_DEPLOY_KEEP_RELEASES  : Number of releases to retain in cleanup (default: 5)
+#   MBF_DEPLOY_LOCK_TTL       : Stale lock TTL in seconds; 0 disables auto-reclaim (default: 0)
 # ==============================================================================
 
 # mbf:state_start
@@ -29,6 +30,7 @@ MBF_DEPLOY_SHARED_FILES=()
 MBF_DEPLOY_WRITABLE_DIRS=()
 MBF_DEPLOY_WRITABLE_MODE="${MBF_DEPLOY_WRITABLE_MODE:-0775}"
 MBF_DEPLOY_KEEP_RELEASES="${MBF_DEPLOY_KEEP_RELEASES:-5}"
+MBF_DEPLOY_LOCK_TTL="${MBF_DEPLOY_LOCK_TTL:-0}"
 # mbf:state_end
 
 # Initialize the remote deployment directory layout (`releases/`, `shared/`, `.dep/`)
@@ -62,38 +64,77 @@ function mbf::deploy::lock() {
         return 0
     fi
 
+    local token
+    token="${BASHPID:-$$}_$(date -u +%s)_${RANDOM}"
+    local ttl="${MBF_DEPLOY_LOCK_TTL:-0}"
     local lock_script='
 set -eu
 deploy_path="$1"
 who="$2"
+token="$3"
+ttl="${4:-0}"
 lock_dir="${deploy_path}/.dep/deploy.lock"
 mkdir -p "${deploy_path}/.dep"
 if ! mkdir "$lock_dir" 2>/dev/null; then
-    holder="unknown"
-    [ -r "${lock_dir}/info" ] && holder="$(cat "${lock_dir}/info")"
-    printf "Deployment already locked by: %s\n" "$holder" >&2
-    exit 1
+    reclaimed=0
+    if [ "${ttl:-0}" -gt 0 ] 2>/dev/null && [ -r "${lock_dir}/ts" ]; then
+        now_ts="$(date -u +%s)"
+        lock_ts="$(cat "${lock_dir}/ts" 2>/dev/null || echo 0)"
+        if [ "$lock_ts" -gt 0 ] 2>/dev/null && [ $((now_ts - lock_ts)) -ge "$ttl" ]; then
+            rm -rf "$lock_dir"
+            if mkdir "$lock_dir" 2>/dev/null; then
+                reclaimed=1
+            fi
+        fi
+    fi
+    if [ "$reclaimed" -eq 0 ]; then
+        holder="unknown"
+        [ -r "${lock_dir}/info" ] && holder="$(cat "${lock_dir}/info")"
+        printf "Deployment already locked by: %s\n" "$holder" >&2
+        exit 1
+    fi
 fi
 printf "%s (%s)\n" "$who" "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" > "${lock_dir}/info"
+printf "%s\n" "$token" > "${lock_dir}/token"
+printf "%s\n" "$(date -u +%s)" > "${lock_dir}/ts"
 '
-    mbf::ssh::run_bash "$host" "$lock_script" "$deploy_path" "$who" || return 1
+    mbf::ssh::run_bash "$host" "$lock_script" "$deploy_path" "$who" "$token" "$ttl" || return 1
 
-    local q_host q_path
+    local q_host q_path q_token
     printf -v q_host '%q' "$host"
     printf -v q_path '%q' "$deploy_path"
-    mbf::exec::on_exit "mbf::deploy::unlock ${q_host} ${q_path}"
+    printf -v q_token '%q' "$token"
+    mbf::exec::on_exit "mbf::deploy::unlock --token ${q_token} ${q_host} ${q_path}"
     return 0
 }
 
-# Release the remote deployment lock explicitly
-# Usage: mbf::deploy::unlock <host> <deploy_path>
+# Release the remote deployment lock (pass `--token <tok>` to only release a matching owner lock)
+# Usage: mbf::deploy::unlock [--token <token>] <host> <deploy_path>
 function mbf::deploy::unlock() {
+    local expected_token=""
+    if [ "${1:-}" == "--token" ] && [ $# -ge 2 ]; then
+        expected_token="$2"
+        shift 2
+    fi
     local host="${1:-}"
     local deploy_path="${2:-}"
     [ -n "$host" ] && [ -n "$deploy_path" ] || return 0
     mbf::is_dryrun && return 0
 
-    mbf::ssh::run "$host" rm -rf "${deploy_path}/.dep/deploy.lock" >/dev/null 2>&1 || true
+    if [ -n "$expected_token" ]; then
+        local unlock_script='
+set -eu
+lock_dir="${1}/.dep/deploy.lock"
+expected="$2"
+[ -d "$lock_dir" ] || exit 0
+if [ -r "${lock_dir}/token" ] && [ "$(cat "${lock_dir}/token")" = "$expected" ]; then
+    rm -rf "$lock_dir"
+fi
+'
+        mbf::ssh::run_bash "$host" "$unlock_script" "$deploy_path" "$expected_token" >/dev/null 2>&1 || true
+    else
+        mbf::ssh::run "$host" rm -rf "${deploy_path}/.dep/deploy.lock" >/dev/null 2>&1 || true
+    fi
     return 0
 }
 
@@ -248,6 +289,15 @@ function mbf::deploy::writable() {
     if [ "${#MBF_DEPLOY_WRITABLE_DIRS[@]}" -eq 0 ]; then
         return 0
     fi
+
+    local rel_check
+    for rel_check in "${MBF_DEPLOY_WRITABLE_DIRS[@]}"; do
+        [ -n "$rel_check" ] || continue
+        if [[ "$rel_check" == /* ]] || [[ "/${rel_check}/" == *"/../"* ]]; then
+            mbf::log::error "mbf::deploy::writable: unsafe relative path '${rel_check}' (must not start with '/' or contain '..')"
+            return 1
+        fi
+    done
 
     if mbf::is_dryrun; then
         mbf::log::info "[DRYRUN] [deploy:${host}] Would chmod ${mode} on ${#MBF_DEPLOY_WRITABLE_DIRS[@]} writable dir(s)"

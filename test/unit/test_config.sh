@@ -159,6 +159,9 @@ APP_ENV=production
 export APP_NAME="Magento 2 Store"
 SINGLE_QUOTED='hello world'
 INJECTION_TEST="\$(touch ${pwn_file})"
+INLINE_COMMENT=8080 # app port
+HASH_IN_VAL=#ff0000
+QUOTED_HASH="Hello # World"
 EXISTING_VAR=from_file
 EOF
 
@@ -167,6 +170,9 @@ EOF
     assert_eq "production" "$APP_ENV"
     assert_eq "Magento 2 Store" "$APP_NAME"
     assert_eq "hello world" "$SINGLE_QUOTED"
+    assert_eq "8080" "$INLINE_COMMENT" "load_env must strip unquoted inline # comments"
+    assert_eq "#ff0000" "$HASH_IN_VAL" "load_env must keep # when not preceded by whitespace"
+    assert_eq "Hello # World" "$QUOTED_HASH" "load_env must preserve # inside quotes"
     assert_eq "from_env" "$EXISTING_VAR" "Existing env var must win when override=0"
     assert_eq "no" "$([ -e "$pwn_file" ] && echo yes || echo no)" "load_env must NEVER execute shell command substitutions"
 
@@ -182,7 +188,7 @@ EOF
     log_out="$(NO_COLOR=1 mbf::log::info "Connecting with ${MY_DB_PASS}" 2>&1)"
     assert_contains "$log_out" "Connecting with ***"
     assert_not_contains "$log_out" "TopSecretPass_99"
-    unset MY_DB_PASS MY_DB_PASS_FILE EXISTING_VAR APP_ENV APP_NAME SINGLE_QUOTED INJECTION_TEST
+    unset MY_DB_PASS MY_DB_PASS_FILE EXISTING_VAR APP_ENV APP_NAME SINGLE_QUOTED INJECTION_TEST INLINE_COMMENT HASH_IN_VAL QUOTED_HASH
 }
 
 run_test_suite "Config File Manipulation & Backup (mbf::config::*)"

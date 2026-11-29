@@ -111,7 +111,7 @@ function _mbf_ai_sanitize() {
         -e 's/(^|[^A-Za-z0-9_])sk-[A-Za-z0-9_-]{16,}/\1***/g' \
         -e 's/(^|[^A-Za-z0-9_])ghp_[A-Za-z0-9]{20,}/\1***/g' \
         -e 's/(^|[^A-Za-z0-9_])AKIA[0-9A-Z]{16}/\1***/g' \
-        -e 's/([Pp]assword|[Pp]asswd|[Ss]ecret|[Aa]pi[_-]?[Kk]ey)([[:space:]]*[:=][[:space:]]*)[^[:space:]"'\'';,]+/\1\2***/g'
+        -e 's/([Pp]assword|[Pp]asswd|[Ss]ecret|[Aa]pi[_-]?[Kk]ey)("|'\'')?([[:space:]]*[:=][[:space:]]*)("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\'';,]+)/\1\2\3***/g'
 }
 
 # Internal helper: read context from `-` (stdin) or file, capping at `MBF_AI_MAX_CONTEXT_BYTES`
@@ -361,6 +361,12 @@ function mbf::ai::ask_json() {
     if [[ "$cleaned" != \{* ]] && [[ "$cleaned" != \[* ]]; then
         mbf::log::error "mbf::ai::ask_json: provider did not return valid JSON"
         return 1
+    fi
+    if command -v jq >/dev/null 2>&1; then
+        if ! printf '%s\n' "$cleaned" | jq empty >/dev/null 2>&1; then
+            mbf::log::error "mbf::ai::ask_json: provider returned malformed JSON"
+            return 1
+        fi
     fi
     printf '%s\n' "$cleaned"
 }

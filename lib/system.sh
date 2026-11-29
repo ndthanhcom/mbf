@@ -167,6 +167,10 @@ function mbf::system::pkg_is_installed() {
         rpm -q "$pkg" >/dev/null 2>&1
     elif command -v apk >/dev/null 2>&1; then
         apk info -e "$pkg" >/dev/null 2>&1
+    elif command -v pacman >/dev/null 2>&1; then
+        pacman -Q "$pkg" >/dev/null 2>&1
+    elif command -v brew >/dev/null 2>&1; then
+        brew list --versions "$pkg" >/dev/null 2>&1
     else
         command -v "$pkg" >/dev/null 2>&1
     fi
