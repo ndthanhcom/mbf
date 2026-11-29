@@ -75,22 +75,25 @@ function _mbf_render_plugin_cli_help() {
     [ "${#_MBF_CLI_MODS[@]}" -gt 0 ] || return 0
 
     printf '\nPlugin Commands:\n'
-    local _mbf_h_i _mbf_h_mod _mbf_h_file
-    for ((_mbf_h_i = 0; _mbf_h_i < ${#_MBF_CLI_MODS[@]}; _mbf_h_i++)); do
-        _mbf_h_mod="${_MBF_CLI_MODS[$_mbf_h_i]}"
-        _mbf_h_file="${_MBF_CLI_FILES[$_mbf_h_i]}"
-        # Fast path: direct source + `--helper` (zero forks, skips loading framework/dependencies)
-        # shellcheck disable=SC1090
-        if source "$_mbf_h_file" 2>/dev/null && declare -F "mbf::${_mbf_h_mod}::cli" >/dev/null 2>&1 && "mbf::${_mbf_h_mod}::cli" --helper 2>/dev/null; then
-            continue
-        fi
-        # Fallback if a custom plugin's `--helper` relies on framework libraries
-        (
-            # shellcheck disable=SC1091
-            MBF_NO_UPDATE_CHECK=1 source "${MBF_HOME}/framework.sh"
-            mbf::use "$_mbf_h_mod" 2>/dev/null && "mbf::${_mbf_h_mod}::cli" --helper 2>/dev/null
-        ) || true
-    done
+    # Run plugin `--helper` discovery in one isolated subshell (protects parent CLI state at minimal cost)
+    (
+        local _mbf_h_i _mbf_h_mod _mbf_h_file
+        for ((_mbf_h_i = 0; _mbf_h_i < ${#_MBF_CLI_MODS[@]}; _mbf_h_i++)); do
+            _mbf_h_mod="${_MBF_CLI_MODS[$_mbf_h_i]}"
+            _mbf_h_file="${_MBF_CLI_FILES[$_mbf_h_i]}"
+            # Fast path: direct source + `--helper` (zero extra forks)
+            # shellcheck disable=SC1090
+            if source "$_mbf_h_file" 2>/dev/null && declare -F "mbf::${_mbf_h_mod}::cli" >/dev/null 2>&1 && "mbf::${_mbf_h_mod}::cli" --helper 2>/dev/null; then
+                continue
+            fi
+            # Fallback if a custom plugin's `--helper` relies on framework libraries
+            (
+                # shellcheck disable=SC1091
+                MBF_NO_UPDATE_CHECK=1 source "${MBF_HOME}/framework.sh"
+                mbf::use "$_mbf_h_mod" 2>/dev/null && "mbf::${_mbf_h_mod}::cli" --helper 2>/dev/null
+            ) || true
+        done
+    )
 }
 
 function mbf_cli_help() {

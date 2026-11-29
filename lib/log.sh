@@ -18,6 +18,7 @@
 #   MBF_DEBUG      : Set to "1" to enable debug logs and stack traces on error
 #   MBF_DEBUG_PLUGIN : Set to "1" to trace custom plugin & template resolution
 #   MBF_LOG_FORMAT : Output format: `text` (default) or `json` (single-line JSON object)
+#   MBF_LOG_LEVEL  : Minimum severity: `debug`, `info` (default), `warn`, `error`, or `quiet`
 #   MBF_LOG_CI     : Set to "1" to emit GitHub Actions `::warning::`/`::error::` annotations
 #   NO_COLOR       : Set to non-empty to disable ANSI terminal colors (also auto-disabled off-TTY)
 #   FORCE_COLOR    : Set to "1" to force ANSI colors even when stdout/stderr is not a TTY
@@ -29,6 +30,7 @@
 # mbf:state_start
 MBF_LOG_FILE="${MBF_LOG_FILE:-${MBF_RUNTIME_DIR:-${TMPDIR:-/tmp}/mbf-${UID:-0}}/mbf.log}"
 MBF_LOG_FORMAT="${MBF_LOG_FORMAT:-text}"
+MBF_LOG_LEVEL="${MBF_LOG_LEVEL:-info}"
 MBF_LOG_REDACT=()
 # mbf:state_end
 
@@ -104,26 +106,60 @@ function _mbf_color_code() {
     esac
 }
 
-# ISO-8601 local timestamp, e.g. 2026-11-16T01:30:00+0700
+# ISO-8601 local timestamp, e.g. 2026-11-16T01:30:00+0700 (zero-fork Bash 4.3+ builtin)
 function _mbf_log_ts() {
-    date +'%Y-%m-%dT%H:%M:%S%z'
+    local ts=""
+    printf -v ts '%(%Y-%m-%dT%H:%M:%S%z)T' -1 2>/dev/null || ts="$(date +'%Y-%m-%dT%H:%M:%S%z')"
+    printf '%s\n' "$ts"
 }
 
-# Append a plain-text timestamped entry to MBF_LOG_FILE
-function mbf::log::write_file() {
+function _mbf_log_level_rank() {
+    case "${1,,}" in
+        debug|plugin-debug) printf '0\n' ;;
+        info|ok)            printf '1\n' ;;
+        warn|warning)       printf '2\n' ;;
+        error)              printf '3\n' ;;
+        quiet|silent|none)  printf '4\n' ;;
+        *)                  printf '1\n' ;;
+    esac
+}
+
+function _mbf_log_should_emit() {
     local level="$1"
-    shift
+    local min_lvl="${MBF_LOG_LEVEL:-info}"
+    if [ "$level" == "DEBUG" ] || [ "$level" == "PLUGIN-DEBUG" ]; then
+        [ "${min_lvl,,}" == "quiet" ] || [ "${min_lvl,,}" == "silent" ] && return 1
+        return 0
+    fi
+    local msg_rank min_rank
+    msg_rank="$(_mbf_log_level_rank "$level")"
+    min_rank="$(_mbf_log_level_rank "$min_lvl")"
+    [ "$msg_rank" -ge "$min_rank" ]
+}
+
+# Internal helper: append pre-masked `<ts> [<level>] <msg>` to MBF_LOG_FILE without extra forks
+function _mbf_log_append_file() {
+    local ts="$1" level="$2" msg="$3"
     local target="${MBF_LOG_FILE:-${MBF_RUNTIME_DIR:-${TMPDIR:-/tmp}/mbf-${UID:-0}}/mbf.log}"
-    local msg log_dir
-    msg="$(_mbf_log_mask "$*")"
-    log_dir="$(dirname "$target")"
+    local log_dir="${target%/*}"
+    [ "$log_dir" == "$target" ] && log_dir="."
     if [ ! -d "$log_dir" ]; then
         mkdir -p "$log_dir" 2>/dev/null || true
         if [ -n "${MBF_RUNTIME_DIR:-}" ] && [[ "$log_dir" == "${MBF_RUNTIME_DIR}"* ]]; then
             chmod 700 "$log_dir" 2>/dev/null || true
         fi
     fi
-    printf '%s [%s] %s\n' "$(_mbf_log_ts)" "$level" "$msg" >> "$target"
+    printf '%s [%s] %s\n' "$ts" "$level" "$msg" >> "$target"
+}
+
+# Append a plain-text timestamped entry to MBF_LOG_FILE
+function mbf::log::write_file() {
+    local level="$1"
+    shift
+    local msg ts=""
+    msg="$(_mbf_log_mask "$*")"
+    printf -v ts '%(%Y-%m-%dT%H:%M:%S%z)T' -1 2>/dev/null || ts="$(date +'%Y-%m-%dT%H:%M:%S%z')"
+    _mbf_log_append_file "$ts" "$level" "$msg"
 }
 
 # Single central logging sink: prints one formatted line to the *current* stdout.
@@ -132,9 +168,11 @@ function _mbf_log() {
     local level="$1"
     local color="$2"
     shift 2
-    local msg ts
+    _mbf_log_should_emit "$level" || return 0
+
+    local msg ts=""
     msg="$(_mbf_log_mask "$*")"
-    ts="$(_mbf_log_ts)"
+    printf -v ts '%(%Y-%m-%dT%H:%M:%S%z)T' -1 2>/dev/null || ts="$(date +'%Y-%m-%dT%H:%M:%S%z')"
 
     if [ "${MBF_LOG_FORMAT:-text}" == "json" ]; then
         printf '{"timestamp":"%s","level":"%s","message":"%s"}\n' \
@@ -152,7 +190,7 @@ function _mbf_log() {
     fi
 
     if mbf::log::is_file_enabled; then
-        mbf::log::write_file "$level" "$msg"
+        _mbf_log_append_file "$ts" "$level" "$msg"
     fi
 }
 

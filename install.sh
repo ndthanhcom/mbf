@@ -25,14 +25,17 @@ while [ $# -gt 0 ]; do
             shift 1
             ;;
         --prefix)
+            [ $# -ge 2 ] || { echo "[mbf] Error: --prefix requires a directory argument" >&2; exit 1; }
             INSTALL_DIR="$2"
             shift 2
             ;;
         --rc-file)
+            [ $# -ge 2 ] || { echo "[mbf] Error: --rc-file requires a file path argument" >&2; exit 1; }
             CUSTOM_RC_FILE="$2"
             shift 2
             ;;
         --version)
+            [ $# -ge 2 ] || { echo "[mbf] Error: --version requires a tag argument" >&2; exit 1; }
             VERSION_REF="$2"
             shift 2
             ;;

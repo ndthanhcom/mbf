@@ -246,16 +246,17 @@ function mbf::is_dryrun() {
 # Usage: printf 'new content\n' | _mbf_replace_file /etc/app.conf
 function _mbf_replace_file() {
     local file="$1"
-    local stage
-    stage="$(mktemp "${file}.mbf.tmp.XXXXXX")" || return 1
 
-    # Regular existing file: copy it first (cp -p keeps mode/owner), then overwrite + rename
-    if [ -f "$file" ] && [ ! -L "$file" ] && cp -p "$file" "$stage" 2>/dev/null; then
-        if cat > "$stage" && mv -f "$stage" "$file"; then
-            return 0
+    # Regular existing file: copy it first (cp -p keeps mode/owner), then overwrite + rename atomically
+    if [ -f "$file" ] && [ ! -L "$file" ]; then
+        local stage
+        if stage="$(mktemp "${file}.mbf.tmp.XXXXXX" 2>/dev/null)"; then
+            if cp -p "$file" "$stage" 2>/dev/null && cat > "$stage" && mv -f "$stage" "$file"; then
+                return 0
+            fi
+            rm -f "$stage"
+            return 1
         fi
-        rm -f "$stage"
-        return 1
     fi
 
     # New file or symlink: buffer stdin first (the reader may be reading <file>), then write through

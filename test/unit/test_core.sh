@@ -248,6 +248,21 @@ function test_logger_literal_backslashes_stderr_mode_and_die() {
     ci_err="$(MBF_LOG_CI=1 mbf::log::error "Deploy failed" 2>/dev/null)"
     assert_eq "::error::Deploy failed" "$ci_err"
 
+    # Phase 4: MBF_LOG_LEVEL threshold filtering & _mbf_replace_file temp-leak guard
+    local lvl_info lvl_warn
+    lvl_info="$(MBF_LOG_LEVEL=warn mbf::log::info "SHOULD_BE_FILTERED" 2>&1)"
+    assert_eq "" "$lvl_info" "MBF_LOG_LEVEL=warn must suppress INFO logs"
+    lvl_warn="$(MBF_LOG_LEVEL=warn mbf::log::warn "KEEP_THIS_WARN" 2>&1)"
+    assert_contains "$lvl_warn" "KEEP_THIS_WARN"
+
+    local rep_dir
+    mbf::exec::tmpdir rep_dir
+    printf 'hello_new\n' | _mbf_replace_file "${rep_dir}/nested/new.conf"
+    assert_eq "hello_new" "$(cat "${rep_dir}/nested/new.conf")"
+    local leaked_tmps
+    leaked_tmps="$(find "$rep_dir" -name '*.mbf.tmp.*')"
+    assert_eq "" "$leaked_tmps" "_mbf_replace_file must not leak temp files on new file creation"
+
     # Per-user runtime dir default (no shared world-writable /tmp/mbf.log)
     assert_ne "" "${MBF_RUNTIME_DIR:-}"
     assert_ne "/tmp/mbf.log" "$(unset MBF_LOG_FILE; source "${MBF_HOME}/lib/log.sh"; printf '%s' "$MBF_LOG_FILE")"

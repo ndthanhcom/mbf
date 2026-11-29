@@ -267,6 +267,21 @@ EOF
     mbf::plugin::run "pkg" "../outside.sh" >/dev/null 2>&1 || sec_rc=$?
     assert_eq "1" "$sec_rc" "plugin run with '..' script path must be rejected"
 
+    # 6. Transactional install: failing doctor check must NOT leave templates copied behind
+    local broken_repo="${work_dir}/broken-tx-pkg"
+    mkdir -p "${broken_repo}/plugins" "${broken_repo}/templates"
+    printf 'SHOULD_NOT_INSTALL\n' > "${broken_repo}/templates/orphan.tpl"
+    cat <<'EOF' > "${broken_repo}/plugins/badtx.sh"
+#!/usr/bin/env bash
+# @mbf-module: badtx
+# @mbf-api: 1
+function wrong_naming() { echo bad; }
+EOF
+    local tx_rc=0
+    mbf::plugin::add "$broken_repo" >/dev/null 2>&1 || tx_rc=$?
+    assert_eq "1" "$tx_rc" "Broken plugin package must fail install"
+    assert_eq "no" "$([ -f "${data_dir}/templates/orphan.tpl" ] && echo yes || echo no)" "Failed install must not leave templates behind"
+
     unset MBF_USER_DATA_DIR MBF_USER_PLUGINS_DIR
 }
 

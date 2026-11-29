@@ -394,12 +394,48 @@ function _mbf_plugin_install_from_dir() {
         fi
     done
 
-    mkdir -p "$plugins_dir" "$repos_dir" || return 1
-
     # shellcheck disable=SC1091
     source "${MBF_HOME}/tools/doctor.sh"
 
-    # Install optional templates first so doctor checks on libs/plugins resolve them immediately
+    # Transactional pre-flight: validate ALL declared libs, plugins, and scripts BEFORE mutating user dirs
+    local lf src_lf pf src_pf sf
+    for lf in ${p_libs//,/ }; do
+        [ -n "$lf" ] || continue
+        src_lf="${repo_dir}/${lf}"
+        if [ ! -f "$src_lf" ]; then
+            mbf::log::error "Manifest declared library '${lf}', but file not found in ${repo_dir}"
+            return 1
+        fi
+        if ! MBF_PLUGIN_PATH="${repo_dir}/lib:${repo_dir}/plugins:${repo_dir}${MBF_PLUGIN_PATH:+:${MBF_PLUGIN_PATH}}" \
+             MBF_TEMPLATE_PATH="${repo_dir}/templates${MBF_TEMPLATE_PATH:+:${MBF_TEMPLATE_PATH}}" \
+             mbf::doctor::run "$src_lf"; then
+            return 1
+        fi
+    done
+    for pf in ${p_plugins//,/ }; do
+        [ -n "$pf" ] || continue
+        src_pf="${repo_dir}/${pf}"
+        if [ ! -f "$src_pf" ]; then
+            mbf::log::error "Manifest declared plugin '${pf}', but file not found in ${repo_dir}"
+            return 1
+        fi
+        if ! MBF_PLUGIN_PATH="${repo_dir}/plugins:${repo_dir}/lib:${repo_dir}${MBF_PLUGIN_PATH:+:${MBF_PLUGIN_PATH}}" \
+             MBF_TEMPLATE_PATH="${repo_dir}/templates${MBF_TEMPLATE_PATH:+:${MBF_TEMPLATE_PATH}}" \
+             mbf::doctor::run "$src_pf"; then
+            return 1
+        fi
+    done
+    for sf in ${p_scripts//,/ }; do
+        [ -n "$sf" ] || continue
+        if [ ! -f "${repo_dir}/${sf}" ]; then
+            mbf::log::error "Manifest declared script '${sf}', but file not found in ${repo_dir}"
+            return 1
+        fi
+    done
+
+    mkdir -p "$plugins_dir" "$repos_dir" || return 1
+
+    # Install optional templates
     local installed_tpls="" tf src_tf rel_tf
     for tf in ${p_tpls//,/ }; do
         [ -n "$tf" ] || continue
@@ -419,42 +455,24 @@ function _mbf_plugin_install_from_dir() {
         fi
     done
 
-    # Validate & install declared 3rd-party library files (`libs`)
-    local installed_libs="" lf src_lf base_lf dst_lf
+    # Install validated 3rd-party library files (`libs`)
+    local installed_libs="" base_lf dst_lf
     for lf in ${p_libs//,/ }; do
         [ -n "$lf" ] || continue
         src_lf="${repo_dir}/${lf}"
-        if [ ! -f "$src_lf" ]; then
-            mbf::log::error "Manifest declared library '${lf}', but file not found in ${repo_dir}"
-            return 1
-        fi
         mkdir -p "$libs_dir" || return 1
-        if ! MBF_PLUGIN_PATH="${repo_dir}/lib:${repo_dir}/plugins:${repo_dir}${MBF_PLUGIN_PATH:+:${MBF_PLUGIN_PATH}}" \
-             MBF_TEMPLATE_PATH="${repo_dir}/templates${MBF_TEMPLATE_PATH:+:${MBF_TEMPLATE_PATH}}" \
-             mbf::doctor::run "$src_lf"; then
-            return 1
-        fi
         base_lf="$(basename "$src_lf")"
         dst_lf="${libs_dir}/${base_lf}"
         cp "$src_lf" "$dst_lf" || return 1
         installed_libs="${installed_libs:+${installed_libs},}${base_lf}"
     done
 
-    # Validate & install declared plugin files (`plugins`)
-    local installed_plugins="" pf src_pf base_pf dst_pf
+    # Install validated plugin files (`plugins`)
+    local installed_plugins="" base_pf dst_pf
     local -a installed_plugin_paths=()
     for pf in ${p_plugins//,/ }; do
         [ -n "$pf" ] || continue
         src_pf="${repo_dir}/${pf}"
-        if [ ! -f "$src_pf" ]; then
-            mbf::log::error "Manifest declared plugin '${pf}', but file not found in ${repo_dir}"
-            return 1
-        fi
-        if ! MBF_PLUGIN_PATH="${repo_dir}/plugins:${repo_dir}/lib:${repo_dir}${MBF_PLUGIN_PATH:+:${MBF_PLUGIN_PATH}}" \
-             MBF_TEMPLATE_PATH="${repo_dir}/templates${MBF_TEMPLATE_PATH:+:${MBF_TEMPLATE_PATH}}" \
-             mbf::doctor::run "$src_pf"; then
-            return 1
-        fi
         base_pf="$(basename "$src_pf")"
         dst_pf="${plugins_dir}/${base_pf}"
         cp "$src_pf" "$dst_pf" || return 1
@@ -462,14 +480,10 @@ function _mbf_plugin_install_from_dir() {
         installed_plugin_paths+=("$dst_pf")
     done
 
-    # Verify declared scripts exist and mark executable
-    local installed_scripts="" sf
+    # Mark validated scripts executable
+    local installed_scripts=""
     for sf in ${p_scripts//,/ }; do
         [ -n "$sf" ] || continue
-        if [ ! -f "${repo_dir}/${sf}" ]; then
-            mbf::log::error "Manifest declared script '${sf}', but file not found in ${repo_dir}"
-            return 1
-        fi
         chmod +x "${repo_dir}/${sf}" 2>/dev/null || true
         installed_scripts="${installed_scripts:+${installed_scripts},}${sf}"
     done

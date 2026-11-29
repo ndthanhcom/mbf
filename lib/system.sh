@@ -147,7 +147,12 @@ function mbf::system::pkg_install() {
         pacman)  mbf::system::as_root pacman -S --noconfirm "$@" ;;
         zypper)  mbf::system::as_root zypper install -y "$@" ;;
         brew)    mbf::exec::run brew install "$@" ;;
-        winget)  mbf::exec::run winget install --accept-source-agreements --accept-package-agreements "$@" ;;
+        winget)
+            local _w_pkg
+            for _w_pkg in "$@"; do
+                mbf::exec::run winget install --accept-source-agreements --accept-package-agreements "$_w_pkg" || return 1
+            done
+            ;;
         choco)   mbf::exec::run choco install -y "$@" ;;
         *)       mbf::log::error "Unsupported package manager '$pm' to install: $*"; return 1 ;;
     esac
@@ -231,6 +236,10 @@ function mbf::system::service_is_active() {
     mbf::is_dryrun && return 0
     if command -v systemctl >/dev/null 2>&1; then
         systemctl is-active --quiet "$svc"
+    elif command -v rc-service >/dev/null 2>&1; then
+        rc-service "$svc" status >/dev/null 2>&1
+    elif command -v sv >/dev/null 2>&1; then
+        sv status "$svc" >/dev/null 2>&1
     elif command -v service >/dev/null 2>&1; then
         service "$svc" status >/dev/null 2>&1
     else
@@ -269,7 +278,14 @@ function mbf::system::user_ensure() {
         return 0
     fi
 
-    mbf::system::as_root useradd -m -d "$home_dir" -s "$shell" "$username"
+    if command -v useradd >/dev/null 2>&1; then
+        mbf::system::as_root useradd -m -d "$home_dir" -s "$shell" "$username"
+    elif command -v adduser >/dev/null 2>&1; then
+        mbf::system::as_root adduser -D -h "$home_dir" -s "$shell" "$username"
+    else
+        mbf::log::error "mbf::system::user_ensure: neither useradd nor adduser found"
+        return 1
+    fi
 }
 
 # Resolve a user's home directory safely without `eval`
