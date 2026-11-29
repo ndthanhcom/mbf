@@ -30,6 +30,14 @@ function test_cron_plugin_prefix_collision_and_strict_guarded_run() {
     mbf::cron::remove "only_job"
     assert_eq "0" "$(mbf::cron::list | grep -c "mbf:id=only_job" || true)"
 
+    # Newline injection guard in mbf::cron::set
+    local nl_rc=0
+    mbf::cron::set "bad_job" "0 1 * * *" $'/bin/true\n* * * * * /bin/evil' >/dev/null 2>&1 || nl_rc=$?
+    assert_eq "1" "$nl_rc" "mbf::cron::set must reject newlines in command"
+    nl_rc=0
+    mbf::cron::set $'bad\nid' "0 1 * * *" "/bin/true" >/dev/null 2>&1 || nl_rc=$?
+    assert_eq "1" "$nl_rc" "mbf::cron::set must reject newlines in job_id"
+
     # Regression B8: under mbf::strict, a failing run_guarded command must still release lock & trigger alert
     local alert_file="${work_dir}/alert_fired.txt"
     function mbf::notify::alert() {
@@ -57,6 +65,26 @@ function test_backup_plugin_archive_verify_and_prune() {
     mbf::backup::verify "$archive"
     mbf::backup::prune "$dest_dir" 7
     assert_file_exists "$archive" "Recent backup should not be pruned"
+
+    # Retention floor: even if all archives are older than keep_days, at least min_keep (default 1) survives
+    local old_dir="${work_dir}/old_backups"
+    mkdir -p "$old_dir"
+    printf 'old1\n' > "${old_dir}/app_old1.tar.gz"
+    printf 'sha1\n' > "${old_dir}/app_old1.tar.gz.sha256"
+    printf 'old2\n' > "${old_dir}/app_old2.tar.gz"
+    printf 'sha2\n' > "${old_dir}/app_old2.tar.gz.sha256"
+    touch -t 202001010000 "${old_dir}/app_old1.tar.gz" "${old_dir}/app_old1.tar.gz.sha256"
+    touch -t 202001020000 "${old_dir}/app_old2.tar.gz" "${old_dir}/app_old2.tar.gz.sha256"
+
+    mbf::backup::prune "$old_dir" 7
+    assert_eq "no" "$([ -f "${old_dir}/app_old1.tar.gz" ] && echo yes || echo no)" "Older excess backup must be pruned"
+    assert_eq "no" "$([ -f "${old_dir}/app_old1.tar.gz.sha256" ] && echo yes || echo no)" "Older excess checksum must be pruned"
+    assert_file_exists "${old_dir}/app_old2.tar.gz" "Newest backup must be preserved by default min_keep=1"
+    assert_file_exists "${old_dir}/app_old2.tar.gz.sha256" "Newest backup checksum must be preserved by default min_keep=1"
+
+    # Passing min_keep=0 disables the retention floor
+    mbf::backup::prune "$old_dir" 7 0
+    assert_eq "no" "$([ -f "${old_dir}/app_old2.tar.gz" ] && echo yes || echo no)" "min_keep=0 must allow pruning last old backup"
 }
 
 run_test_suite "Plugins: Cron & Backup"

@@ -40,7 +40,7 @@ mbf::args::option "e" "env"    "OPT_ENV"    "Target environment (dev|staging|pro
 mbf::args::option "d" "domain" "OPT_DOMAIN" "Primary domain name"
 ```
 
-### 2b. `mbf::args::multi <short> <long> <ARRAY_VAR> <description>`
+### 3. `mbf::args::multi <short> <long> <ARRAY_VAR> <description>`
 Registers a repeatable CLI option whose values are appended into `<ARRAY_VAR>` (displayed as `(repeatable)` in `--help`). Supports `-H val`, `--host val`, and `--host=val`.
 
 ```bash
@@ -49,7 +49,7 @@ mbf::args::parse -H web01 --host web02 --host=web03
 printf '%s\n' "${OPT_HOSTS[@]}"
 ```
 
-### 3. `mbf::args::parse "$@"`
+### 4. `mbf::args::parse "$@"`
 Parses all command-line arguments:
 - Populates registered flag and option variables.
 - Stores remaining positional arguments in `MBF_POSITIONAL_ARGS=()`.
@@ -65,10 +65,10 @@ echo "Environment : ${OPT_ENV}"
 echo "First target: ${MBF_POSITIONAL_ARGS[0]:-none}"
 ```
 
-### 4. `mbf::args::help`
+### 5. `mbf::args::help`
 Prints the formatted `USAGE` banner, registered `Commands:`, and aligned `Options:` table to `stdout`.
 
-### 5. `mbf::args::require <VAR_NAME> [label]`
+### 6. `mbf::args::require <VAR_NAME> [label]`
 Validates that `<VAR_NAME>` is set and non-empty after `mbf::args::parse`, logging an error and printing `--help` to stderr if missing. Registered boolean flags also automatically support `--no-<long>` negation.
 
 ```bash
@@ -77,7 +77,7 @@ mbf::args::parse "$@" || exit 1
 mbf::args::require OPT_DOMAIN "--domain" || exit 1
 ```
 
-### 6. `mbf::args::command <name> <description>`, `dispatch <fn_prefix> "$@"`, & `mbf::args::reset [usage]`
+### 7. `mbf::args::command <name> <description>`, `dispatch <fn_prefix> "$@"`, & `mbf::args::reset [usage]`
 Registers subcommands (displayed under `Commands:` in `--help`) and dispatches `<subcommand>` to `<fn_prefix>_<subcommand>`. Call `mbf::args::reset [new_usage]` inside a subcommand handler to clear previously registered flags/commands and define subcommand-specific options and `--help`.
 
 ```bash

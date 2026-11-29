@@ -123,9 +123,10 @@ function mbf::devops::warm_varnish() {
     # Extract URLs inside <loc>...</loc> tags up to $max_urls
     urls="$(printf '%s\n' "$xml" | awk -F'[<>]' '/<loc>/ {print $3}' | head -n "$max_urls")"
 
-    for url in $urls; do
+    while IFS= read -r url; do
+        [ -n "$url" ] || continue
         mbf::net::status_code "$url" 5 >/dev/null && count=$((count + 1))
-    done
+    done <<< "$urls"
     mbf::log::ok "Warmed ${count} URLs in Varnish cache."
 }
 

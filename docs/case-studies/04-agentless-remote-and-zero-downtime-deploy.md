@@ -1,4 +1,4 @@
-# Case Study 04: Agentless Remote Execution & Zero-Downtime Deployments
+# Case Study 4: Agentless Remote Execution & Zero-Downtime Deployments
 
 This blueprint demonstrates how to replace heavy deployment runtimes (Deployer.php, Capistrano, or ad-hoc SSH loops) with **MBF's `lib/ssh.sh` + `plugins/deploy.sh` + `mbf remote`**, requiring **zero installation on target servers**.
 
@@ -36,13 +36,13 @@ What happens under the hood:
 
 ## Scenario 2: Multi-Host Atomic Zero-Downtime Deployment (`deploy.sh`)
 
-Using `lib/args.sh` (subcommands + `--no-flag`), `lib/config.sh` (safe `.env` + `*_FILE` secret redaction), `lib/ssh.sh` (`ControlMaster` multiplexing), `plugins/deploy.sh`, `plugins/notify.sh`, and `plugins/ai.sh` (automated failure triage):
+Using `lib/args.sh` (subcommands + `--no-flag`), `lib/config.sh` (safe `.env` + `*_FILE` secret redaction), `lib/ssh.sh` (`ControlMaster` multiplexing), `plugins/deploy.sh`, and `plugins/notify.sh`:
 
 ```bash
 #!/usr/bin/env bash
 source "$(mbf --init)"
 mbf::strict
-mbf::use log args exec config ssh deploy notify ai
+mbf::use log args exec config ssh deploy notify
 
 # Load deployment settings safely (no `source`/`eval`)
 [ -f ".env.deploy" ] && mbf::config::load_env ".env.deploy" 0

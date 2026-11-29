@@ -59,17 +59,43 @@ function mbf::backup::verify() {
     mbf::str::verify_sha256 "$archive_path" "$expected"
 }
 
-# Prune backup `.tar.gz` and `.tar.gz.sha256` files older than `<keep_days>`
-# Usage: mbf::backup::prune <backup_dir> [keep_days]
+# Prune backup `.tar.gz` and `.tar.gz.sha256` files older than `<keep_days>`,
+# always preserving at least `[min_keep]` newest archives (default: `1`; pass `0` to disable floor).
+# Usage: mbf::backup::prune <backup_dir> [keep_days] [min_keep]
 function mbf::backup::prune() {
-    local backup_dir="$1"
+    local backup_dir="${1%/}"
+    [ -z "$backup_dir" ] && backup_dir="/"
     local keep_days="${2:-7}"
+    local min_keep="${3:-1}"
 
     [ -d "$backup_dir" ] || return 0
     if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would prune backups older than ${keep_days} days in $backup_dir"
+        mbf::log::info "[DRYRUN] Would prune backups older than ${keep_days} days in $backup_dir (keeping at least ${min_keep})"
         return 0
     fi
 
-    find "$backup_dir" -maxdepth 1 -type f \( -name "*.tar.gz" -o -name "*.tar.gz.sha256" \) -mtime "+${keep_days}" -exec rm -f {} +
+    local -A protected=()
+    if [ "$min_keep" -gt 0 ]; then
+        local -a all_archives=()
+        local f kept=0
+        for f in "$backup_dir"/*.tar.gz; do
+            [ -f "$f" ] && all_archives+=("$f")
+        done
+        [ "${#all_archives[@]}" -gt "$min_keep" ] || return 0
+
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            protected["$f"]=1
+            protected["${f}.sha256"]=1
+            kept=$((kept + 1))
+            [ "$kept" -ge "$min_keep" ] && break
+        done < <(ls -1t -- "${all_archives[@]}" 2>/dev/null)
+    fi
+
+    local old_file
+    while IFS= read -r old_file; do
+        [ -n "$old_file" ] || continue
+        [ -n "${protected[$old_file]:-}" ] && continue
+        rm -f "$old_file"
+    done < <(find "$backup_dir" -maxdepth 1 -type f \( -name "*.tar.gz" -o -name "*.tar.gz.sha256" \) -mtime "+${keep_days}")
 }

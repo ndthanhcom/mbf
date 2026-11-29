@@ -317,8 +317,10 @@ function mbf::system::ssh_key_add() {
     local username="$1"
     local pubkey="$2"
     local auth_file="${3:-}"
+    local is_custom=1
 
     if [ -z "$auth_file" ]; then
+        is_custom=0
         local home_dir
         home_dir="$(_mbf_system_user_home "$username")"
         auth_file="${home_dir}/.ssh/authorized_keys"
@@ -332,12 +334,16 @@ function mbf::system::ssh_key_add() {
     local ssh_dir
     ssh_dir="$(dirname "$auth_file")"
     mkdir -p "$ssh_dir"
-    chmod 700 "$ssh_dir"
+    [ "$is_custom" -eq 0 ] && chmod 700 "$ssh_dir"
     mbf::config::ensure "$auth_file" "$pubkey"
     chmod 600 "$auth_file"
 
     if [ "$(id -u)" == "0" ] && mbf::system::user_exists "$username"; then
-        chown -R "${username}:" "$ssh_dir"
+        if [ "$is_custom" -eq 0 ]; then
+            chown -R "${username}:" "$ssh_dir"
+        else
+            chown "${username}:" "$auth_file"
+        fi
     fi
 }
 

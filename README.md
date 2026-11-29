@@ -76,7 +76,7 @@ Click any module name for its **detailed function-by-function guide and code exa
 | Library | Detailed Guide & Examples | Purpose |
 | :--- | :--- | :--- |
 | **`framework`** | [`docs/libraries/framework.md`](docs/libraries/framework.md) | Core loader (`mbf::use`), `mbf::strict`, `mbf::is_dryrun`, `MBF_RUNTIME_DIR` & `mbf::version` |
-| **`log`** | [`docs/libraries/log.md`](docs/libraries/log.md) | Structured logging (text/JSON/CI), TTY auto-color, secret redaction, stack traces & file sink |
+| **`log`** | [`docs/libraries/log.md`](docs/libraries/log.md) | Structured logging (text/JSON/CI), `MBF_LOG_LEVEL` filtering, TTY auto-color, secret redaction, stack traces & file sink |
 | **`args`** | [`docs/libraries/args.md`](docs/libraries/args.md) | Declarative CLI flags (`-nv`, `--no-flag`), options (`[env: VAR]`), repeatable `multi` arrays, `require`, subcommand dispatch & auto `--help` |
 | **`exec`** | [`docs/libraries/exec.md`](docs/libraries/exec.md) | Dry-run runner, exponential retry, `timeout`, `confirm`, `EXIT`/`INT`/`TERM` traps, locks & steps |
 | **`ssh`** | [`docs/libraries/ssh.md`](docs/libraries/ssh.md) | Agentless SSH (`--self-remove`), `check`, `prompt`, password/key auth, ControlMaster mux, download/sync & multi-host |

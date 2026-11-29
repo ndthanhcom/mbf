@@ -58,14 +58,14 @@ mbf::log::warn "Disk usage on /var is above 80%."
 ```
 
 ### 4. `mbf::log::error <message>`
-Logs an error message in red to `stderr`. When `MBF_DEBUG=1` is set, it also prints the current Bash call stack and writes the error to `MBF_LOG_FILE`.
+Logs an error message in red to `stderr`. When `MBF_DEBUG=1` is set, it also prints the current Bash call stack (and appends to `MBF_LOG_FILE` when `MBF_LOG=1`).
 
 ```bash
 mbf::log::error "Failed to connect to Redis on 127.0.0.1:6379"
 ```
 
 ### 5. `mbf::log::debug <message>`
-Logs a purple `[DEBUG] (file:line:function)` message to `stderr` and `MBF_LOG_FILE` when `MBF_DEBUG=1` is active. No-op when `MBF_DEBUG=0`.
+Logs a purple `[DEBUG] (file:line:function)` message to `stderr` (and to `MBF_LOG_FILE` when `MBF_LOG=1`) when `MBF_DEBUG=1` is active. No-op when `MBF_DEBUG=0`.
 
 ```bash
 MBF_DEBUG=1

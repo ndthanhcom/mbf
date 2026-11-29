@@ -263,6 +263,16 @@ function test_logger_literal_backslashes_stderr_mode_and_die() {
     leaked_tmps="$(find "$rep_dir" -name '*.mbf.tmp.*')"
     assert_eq "" "$leaked_tmps" "_mbf_replace_file must not leak temp files on new file creation"
 
+    # Read-only (0444) existing file must still replace atomically without permission error
+    local ro_file="${rep_dir}/readonly.conf"
+    printf 'old_ro\n' > "$ro_file"
+    chmod 0444 "$ro_file"
+    printf 'new_ro\n' | _mbf_replace_file "$ro_file"
+    assert_eq "new_ro" "$(cat "$ro_file")"
+    chmod 0644 "$ro_file" 2>/dev/null || true
+    leaked_tmps="$(find "$rep_dir" -name '*.mbf.tmp.*')"
+    assert_eq "" "$leaked_tmps" "_mbf_replace_file must not leak temp files on read-only replace"
+
     # Per-user runtime dir default (no shared world-writable /tmp/mbf.log)
     assert_ne "" "${MBF_RUNTIME_DIR:-}"
     assert_ne "/tmp/mbf.log" "$(unset MBF_LOG_FILE; source "${MBF_HOME}/lib/log.sh"; printf '%s' "$MBF_LOG_FILE")"

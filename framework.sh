@@ -247,12 +247,22 @@ function mbf::is_dryrun() {
 function _mbf_replace_file() {
     local file="$1"
 
-    # Regular existing file: copy it first (cp -p keeps mode/owner), then overwrite + rename atomically
+    # Regular existing file: copy metadata best-effort, write atomically, and restore read-only mode if needed
     if [ -f "$file" ] && [ ! -L "$file" ]; then
-        local stage
+        local stage was_ro=0
         if stage="$(mktemp "${file}.mbf.tmp.XXXXXX" 2>/dev/null)"; then
-            if cp -p "$file" "$stage" 2>/dev/null && cat > "$stage" && mv -f "$stage" "$file"; then
-                return 0
+            cp -p "$file" "$stage" 2>/dev/null || true
+            if [ ! -w "$stage" ]; then
+                was_ro=1
+                chmod u+w "$stage" 2>/dev/null || true
+            fi
+            if cat > "$stage"; then
+                if [ "$was_ro" -eq 1 ]; then
+                    chmod --reference="$file" "$stage" 2>/dev/null || chmod u-w "$stage" 2>/dev/null || true
+                fi
+                if mv -f "$stage" "$file"; then
+                    return 0
+                fi
             fi
             rm -f "$stage"
             return 1

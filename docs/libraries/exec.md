@@ -114,7 +114,7 @@ if ! mbf::exec::step_done "03_custom_check"; then
 fi
 ```
 
-### 8. `mbf::exec::timeout <seconds> <cmd> [args...]`
+### 11. `mbf::exec::timeout <seconds> <cmd> [args...]`
 Runs `<cmd>` with a maximum wall-clock timeout (uses `timeout`/`gtimeout` when available, with a pure-Bash watchdog fallback). Returns `124` on timeout and respects `MBF_DRYRUN=1`.
 
 ```bash

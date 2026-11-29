@@ -39,7 +39,7 @@ mbf::config::set_directive "/etc/ssh/sshd_config" "PermitRootLogin" "no"
 mbf::config::set_directive "/etc/nginx/nginx.conf" "worker_processes" "auto"
 ```
 
-### 3b. `mbf::config::ini_get <file> <section> <key>` & `mbf::config::ini_set <file> <section> <key> <value>`
+### 4. `mbf::config::ini_get <file> <section> <key>` & `mbf::config::ini_set <file> <section> <key> <value>`
 Reads or idempotently updates `<key>` inside a specific `[<section>]` of an INI file (`php.ini`, `my.cnf`, `systemd` unit files). `ini_set` preserves existing `=` spacing, inserts missing keys before the next section header, and creates `[<section>]` if it does not yet exist.
 
 ```bash
@@ -48,14 +48,14 @@ mbf::config::ini_set "/etc/my.cnf" "mysqld" "max_connections" "512"
 mbf::config::ini_set "/etc/my.cnf" "mysqld" "innodb_buffer_pool_size" "2G"
 ```
 
-### 4. `mbf::config::insert <file> <line>`
+### 5. `mbf::config::insert <file> <line>`
 Appends `<line>` unconditionally to the end of `<file>`.
 
 ```bash
 mbf::config::insert "/etc/sysctl.conf" "vm.swappiness = 10"
 ```
 
-### 5. `mbf::config::ensure <file> <line>`
+### 6. `mbf::config::ensure <file> <line>`
 Idempotently ensures `<line>` exists in `<file>` (creates the file if missing; appends `<line>` only if no exact match exists).
 
 ```bash
@@ -63,7 +63,7 @@ Idempotently ensures `<line>` exists in `<file>` (creates the file if missing; a
 mbf::config::ensure "/etc/hosts" "127.0.0.1 shop.magento.local"
 ```
 
-### 6. `mbf::config::ensure_block <file> <block_id> <multiline_content> [top]`
+### 7. `mbf::config::ensure_block <file> <block_id> <multiline_content> [top]`
 Manages a named multi-line section delimited by `# BEGIN MBF:<block_id>` and `# END MBF:<block_id>`.
 - If the block already exists, its contents are updated **in place** (keeping its position in the file).
 - If the block does not exist, it is appended to the end of the file (or inserted at the top when `top` is passed as the 4th argument).
@@ -84,28 +84,28 @@ Result in `/etc/hosts`:
 # END MBF:docker_cluster
 ```
 
-### 7. `mbf::config::delete_line <file> <pattern>`
+### 8. `mbf::config::delete_line <file> <pattern>`
 Removes every line containing the literal text `<pattern>`.
 
 ```bash
 mbf::config::delete_line "/etc/hosts" "old-staging.internal"
 ```
 
-### 8. `mbf::config::replace_line <file> <pattern> <new_line>`
+### 9. `mbf::config::replace_line <file> <pattern> <new_line>`
 Replaces every line containing the literal text `<pattern>` with `<new_line>`.
 
 ```bash
 mbf::config::replace_line "/etc/ssh/sshd_config" "PermitRootLogin" "PermitRootLogin no"
 ```
 
-### 9. `mbf::config::replace_text <file> <search> <replacement>`
+### 10. `mbf::config::replace_text <file> <search> <replacement>`
 Replaces all occurrences of the literal substring `<search>` with `<replacement>` across `<file>`.
 
 ```bash
 mbf::config::replace_text "/etc/nginx/conf.d/app.conf" "php8.1-fpm.sock" "php8.2-fpm.sock"
 ```
 
-### 10. `mbf::config::line_number <file> <text>` & `mbf::config::append_after_line <file> <line_no> <text>`
+### 11. `mbf::config::line_number <file> <text>` & `mbf::config::append_after_line <file> <line_no> <text>`
 Finds the 1-based line number of the first occurrence of `<text>` and inserts a new line immediately after it.
 
 ```bash
@@ -114,7 +114,7 @@ if ln="$(mbf::config::line_number "/etc/nginx/nginx.conf" "http {")"; then
 fi
 ```
 
-### 11. `mbf::config::backup <file>` & `mbf::config::rollback <file>`
+### 12. `mbf::config::backup <file>` & `mbf::config::rollback <file>`
 Saves a `<file>.mbf.bak` copy (preserving permissions) before making risky edits, and restores it if validation fails.
 
 ```bash
@@ -126,14 +126,14 @@ if ! nginx -t 2>/dev/null; then
 fi
 ```
 
-### 12. `mbf::config::load_env <env_file> [override:0|1]`
-Safely parses `KEY=VALUE` lines from a `.env` file **without `source` or `eval`** (preventing arbitrary shell code execution) and exports them. Existing environment variables are preserved unless `[override]` is `1`.
+### 13. `mbf::config::load_env <env_file> [override:0|1]`
+Safely parses `KEY=VALUE` lines from a `.env` file **without `source` or `eval`** (preventing arbitrary shell code execution) and exports them. Automatically strips unquoted inline `#` comments (preceded by whitespace) while preserving `#` inside quotes. Existing environment variables are preserved unless `[override]` is `1`.
 
 ```bash
 mbf::config::load_env ".env" 0
 ```
 
-### 13. `mbf::config::read_secret <VAR_NAME> [fallback_file]`
+### 14. `mbf::config::read_secret <VAR_NAME> [fallback_file]`
 Reads a secret into `<VAR_NAME>` following the Docker/Kubernetes `<VAR_NAME>_FILE` convention (or `[fallback_file]` / existing env var) and automatically registers its value with `mbf::log::redact` so it never leaks into logs.
 
 ```bash

@@ -138,13 +138,18 @@ EOF
         assert_eq "1" "$broken_rc" "ask_json must reject malformed JSON braces when jq is available"
     fi
 
-    # 4. Safe human-in-the-loop `mbf::ai::run`: cancelled by default in CI, executes with MBF_YES=1
+    # 4. Safe human-in-the-loop `mbf::ai::run`: cancelled by default in CI,
+    # refuses blind MBF_YES=1, and only auto-executes when MBF_AI_ALLOW_AUTO_EXEC=1 is also set
     local cancel_rc=0
     MBF_AI_PROVIDER="claude" CI=1 MBF_YES=0 mbf::ai::run "say ok" >/dev/null 2>&1 || cancel_rc=$?
     assert_eq "1" "$cancel_rc" "mbf::ai::run must NOT auto-execute without confirmation"
 
+    local yes_only_rc=0
+    MBF_AI_PROVIDER="claude" MBF_YES=1 mbf::ai::run "say ok" >/dev/null 2>&1 || yes_only_rc=$?
+    assert_eq "1" "$yes_only_rc" "mbf::ai::run must refuse blind MBF_YES=1 without MBF_AI_ALLOW_AUTO_EXEC=1"
+
     local run_out
-    run_out="$(MBF_AI_PROVIDER="claude" MBF_YES=1 mbf::ai::run "say ok" 2>/dev/null)"
+    run_out="$(MBF_AI_PROVIDER="claude" MBF_YES=1 MBF_AI_ALLOW_AUTO_EXEC=1 mbf::ai::run "say ok" 2>/dev/null)"
     assert_contains "$run_out" "SAFE_AI_RUN_OK"
 }
 

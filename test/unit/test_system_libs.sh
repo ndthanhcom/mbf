@@ -106,6 +106,13 @@ function test_deploy_user_ssh_keys_and_sudoers() {
     mbf::system::ssh_key_add "deployer" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMagentoDeployKey deployer@ci" "$auth_keys"
     assert_eq "1" "$(grep -c "AAAAC3NzaC1lZDI1NTE5AAAAIMagentoDeployKey" "$auth_keys")"
 
+    # Custom auth_file must NOT recursively chown parent directory
+    mock_cmd "id" 0 "0"
+    mock_cmd "chown" 0
+    mbf::system::ssh_key_add "deployer" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICustomPathKey deployer@ci" "$auth_keys"
+    assert_called_with "chown" "deployer: $auth_keys"
+    assert_not_called_with "chown" "-R"
+
     mbf::system::ssh_key_remove "deployer" "AAAAC3NzaC1lZDI1NTE5AAAAIMagentoDeployKey" "$auth_keys"
     assert_eq "0" "$(grep -c "AAAAC3NzaC1lZDI1NTE5AAAAIMagentoDeployKey" "$auth_keys" || true)"
 

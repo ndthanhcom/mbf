@@ -117,8 +117,12 @@ function mbf::notify::webhook() {
     host="$(hostname 2>/dev/null || echo unknown)"
     ts="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 
-    if [ -n "${MBF_SAAS_SECRET:-}" ] && command -v openssl >/dev/null 2>&1; then
-        sig="$(mbf::str::hmac_sha256 "$MBF_SAAS_SECRET" "${job_id}:${step}:${status}:${ts}:${message}")"
+    if [ -n "${MBF_SAAS_SECRET:-}" ]; then
+        if ! command -v openssl >/dev/null 2>&1; then
+            mbf::log::error "mbf::notify::webhook: MBF_SAAS_SECRET is set but 'openssl' is not installed (refusing unsigned webhook)"
+            return 1
+        fi
+        sig="$(mbf::str::hmac_sha256 "$MBF_SAAS_SECRET" "${job_id}:${step}:${status}:${ts}:${message}")" || return 1
     fi
 
     payload="$(mbf::json::object \

@@ -215,6 +215,7 @@ function test_net_http_client_atomic_download_and_ports() {
     req_out="$(mbf::net::request "PUT" "https://api.example.com/v1/nodes" '{"active":true}')"
     assert_eq "DOWNLOADED_BINARY_PAYLOAD" "$req_out"
     assert_called_with "curl" "-X PUT"
+    assert_called_with "curl" "--data-raw"
     assert_called_with "curl" "-H Authorization: Bearer test-token-123"
     mbf::net::headers_clear
 

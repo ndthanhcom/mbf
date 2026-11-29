@@ -398,7 +398,8 @@ function mbf::ai::cmd() {
 
 # Safe human-in-the-loop AI command runner: generates a command via `mbf::ai::cmd`,
 # displays it, requires explicit confirmation (`mbf::exec::confirm`, default `n`),
-# and executes it via `mbf::exec::run` (respecting `MBF_DRYRUN=1` and `MBF_YES=1`).
+# and executes it via `mbf::exec::run` (respecting `MBF_DRYRUN=1`).
+# Auto-execution under `MBF_YES=1` is refused unless `MBF_AI_ALLOW_AUTO_EXEC=1` is also set.
 # Usage: mbf::ai::run "find all log files larger than 100MB in /var/log"
 function mbf::ai::run() {
     local task="${1:-}"
@@ -415,6 +416,10 @@ function mbf::ai::run() {
     fi
 
     printf 'Suggested command:\n  %s\n' "$suggested" >&2
+    if [ "${MBF_YES:-0}" == "1" ] && [ "${MBF_AI_ALLOW_AUTO_EXEC:-0}" != "1" ]; then
+        mbf::log::error "mbf::ai::run: refusing to auto-execute LLM-generated command under MBF_YES=1 (set MBF_AI_ALLOW_AUTO_EXEC=1 to allow)"
+        return 1
+    fi
     if ! mbf::exec::confirm "Execute this command?" "n"; then
         mbf::log::warn "Execution cancelled by user."
         return 1

@@ -54,6 +54,19 @@ function test_notify_signed_saas_webhook() {
     assert_contains "$evt_out" '"step":"deploy_magento"'
     assert_contains "$evt_out" '"message":"Release 20261116 live"'
     MBF_DRYRUN="0"
+
+    # Fail-closed signing: if MBF_SAAS_SECRET is set but openssl is missing, webhook must return 1
+    local no_ssl_rc=0
+    (
+        function command() {
+            if [ "${1:-}" == "-v" ] && [ "${2:-}" == "openssl" ]; then
+                return 1
+            fi
+            builtin command "$@"
+        }
+        MBF_SAAS_SECRET="required_secret" mbf::notify::webhook "job_102" "deploy" "failed" "msg" "https://saas.example.com/hook" >/dev/null 2>&1
+    ) || no_ssl_rc=$?
+    assert_eq "1" "$no_ssl_rc" "webhook must fail closed when MBF_SAAS_SECRET is set and openssl is missing"
 }
 
 run_test_suite "Plugin: Notify & Signed Webhooks (mbf::notify::*)"

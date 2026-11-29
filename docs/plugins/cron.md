@@ -13,7 +13,7 @@
 ## Function Reference & Examples
 
 ### 1. `mbf::cron::set <job_id> "<schedule>" "<command>" [user]`
-Adds or updates the cron entry tagged with `# mbf:id=<job_id>`. Because matching checks the exact end-of-line tag, updating or removing `backup` never affects `backup_db`.
+Adds or updates the cron entry tagged with `# mbf:id=<job_id>`. Because matching checks the exact end-of-line tag, updating or removing `backup` never affects `backup_db`. Rejects newlines (`\n`/`\r`) in `job_id`, `schedule`, and `command` to prevent crontab injection.
 
 ```bash
 mbf::use cron

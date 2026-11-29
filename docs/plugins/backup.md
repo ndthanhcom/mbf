@@ -26,12 +26,15 @@ if mbf::backup::verify "$archive_path"; then
 fi
 ```
 
-### 3. `mbf::backup::prune <backup_dir> [keep_days]`
-Deletes `.tar.gz` and `.tar.gz.sha256` files in `<backup_dir>` whose modification time is older than `[keep_days]` (default: `7`). Respects `MBF_DRYRUN=1`.
+### 3. `mbf::backup::prune <backup_dir> [keep_days] [min_keep]`
+Deletes `.tar.gz` and `.tar.gz.sha256` files in `<backup_dir>` whose modification time is older than `[keep_days]` (default: `7`), while always preserving at least `[min_keep]` newest archives (default: `1`; pass `0` to disable the retention floor). Respects `MBF_DRYRUN=1`.
 
 ```bash
-# Keep only the last 14 days of backups
+# Keep only the last 14 days of backups (always preserving at least 1 newest archive)
 mbf::backup::prune "/var/backups/media" 14
+
+# Keep last 14 days, preserving at least 3 newest archives even if all are older
+mbf::backup::prune "/var/backups/media" 14 3
 ```
 
 ---

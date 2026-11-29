@@ -34,6 +34,7 @@ Capistrano / Deployer.php-style atomic zero-downtime release management over SSH
 | `MBF_DEPLOY_WRITABLE_DIRS` | `()` | Array of relative directory paths to `chmod` in new release |
 | `MBF_DEPLOY_WRITABLE_MODE` | `0775` | Permissions applied by `mbf::deploy::writable` |
 | `MBF_DEPLOY_KEEP_RELEASES` | `5` | Number of recent releases retained by `mbf::deploy::cleanup` |
+| `MBF_DEPLOY_LOCK_TTL` | `0` | Optional stale-lock auto-reclaim age in seconds (`0` = disabled) |
 
 ---
 
@@ -43,10 +44,10 @@ Capistrano / Deployer.php-style atomic zero-downtime release management over SSH
 Idempotently creates `<deploy_path>/{releases,shared,.dep}` on `<host>`.
 
 ### `mbf::deploy::lock <host> <deploy_path> [deployer_info]`
-Acquires an atomic remote `mkdir` lock at `.dep/deploy.lock` and registers `mbf::deploy::unlock` on shell exit via `mbf::exec::on_exit`. Fails cleanly if another deploy is already in progress.
+Acquires an atomic remote `mkdir` lock at `.dep/deploy.lock`, records a unique per-holder owner token, and registers `mbf::deploy::unlock --token <token>` on shell exit via `mbf::exec::on_exit` so a late exit hook never deletes another deployer's lock. Automatically reclaims stale locks older than `MBF_DEPLOY_LOCK_TTL` seconds when configured.
 
-### `mbf::deploy::unlock <host> <deploy_path>`
-Removes `.dep/deploy.lock` on `<host>`.
+### `mbf::deploy::unlock [--token <token>] <host> <deploy_path>`
+Removes `.dep/deploy.lock` on `<host>`. When `--token <token>` is supplied, the lock is only removed if `.dep/deploy.lock/token` still matches `<token>`.
 
 ### `mbf::deploy::prepare <host> <deploy_path> [release_id]`
 Creates `<deploy_path>/releases/<release_id>` (defaulting to UTC `YYYYMMDD_HHMMSS`) and prints the full `<release_path>` on stdout.
@@ -58,10 +59,10 @@ Populates `<release_path>` via shallow `git clone --depth 1 --branch <branch>`.
 Syncs a pre-built local CI artifact directory into `<release_path>` via `mbf::ssh::sync`.
 
 ### `mbf::deploy::shared <host> <deploy_path> <release_path>`
-Symlinks all entries in `MBF_DEPLOY_SHARED_DIRS` and `MBF_DEPLOY_SHARED_FILES` from `shared/` into `<release_path>`, seeding `shared/` from the release if a target does not yet exist.
+Symlinks all entries in `MBF_DEPLOY_SHARED_DIRS` and `MBF_DEPLOY_SHARED_FILES` from `shared/` into `<release_path>` (rejecting unsafe leading `/` or `..` traversal paths), seeding `shared/` from the release if a target does not yet exist.
 
 ### `mbf::deploy::writable <host> <release_path> [mode]`
-Creates and applies `chmod -R <mode>` on all directories in `MBF_DEPLOY_WRITABLE_DIRS`.
+Creates and applies `chmod -R <mode>` on all directories in `MBF_DEPLOY_WRITABLE_DIRS` (rejecting unsafe leading `/` or `..` traversal paths).
 
 ### `mbf::deploy::symlink <host> <deploy_path> <release_path>`
 Atomically switches `<deploy_path>/current` to `<release_path>` (`ln -s` + `mv -Tf`, with `ln -sfn` fallback on BSD/macOS) and appends an entry to `.dep/releases.log`.

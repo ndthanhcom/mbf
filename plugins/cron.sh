@@ -87,6 +87,12 @@ function mbf::cron::set() {
     local schedule="$2"
     local cmd="$3"
     local user="${4:-}"
+
+    if [[ "$job_id" == *$'\n'* || "$job_id" == *$'\r'* || "$schedule" == *$'\n'* || "$schedule" == *$'\r'* || "$cmd" == *$'\n'* || "$cmd" == *$'\r'* ]]; then
+        mbf::log::error "mbf::cron::set: job_id, schedule, and command must not contain newlines"
+        return 1
+    fi
+
     local tag="# mbf:id=${job_id}"
     local new_line="${schedule} ${cmd} ${tag}"
 

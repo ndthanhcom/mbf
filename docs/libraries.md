@@ -35,7 +35,7 @@ mbf::use log args exec config
 ## 1. `log` — Structured Logging & Diagnostics
 **Detailed Guide & Function Examples**: [`docs/libraries/log.md`](libraries/log.md)
 
-Loaded automatically by `framework.sh`. Provides colorized ISO-8601 terminal logging, stack traces, plugin resolution tracing, and optional file logging.
+Loaded automatically by `framework.sh`. Provides colorized ISO-8601 terminal logging, `MBF_LOG_LEVEL` severity filtering, stack traces, plugin resolution tracing, and optional file logging.
 
 ### Functions
 - `mbf::log::info <message>` — Log informational message (stderr by default; stdout if `MBF_LOG_STDERR=0`).
@@ -147,7 +147,7 @@ Mutates `.env`, `.ini`, and `.conf` files safely using literal `awk` matching wh
 - `mbf::config::delete_line <file> <pattern>` / `mbf::config::replace_line <file> <pattern> <new_line>` / `mbf::config::replace_text <file> <search> <replacement>`
 - `mbf::config::line_number <file> <text>` / `mbf::config::append_after_line <file> <line_no> <text>`
 - `mbf::config::backup <file>` / `mbf::config::rollback <file>` — Save and restore `.mbf.bak` backups.
-- `mbf::config::load_env <env_file> [override:0|1]` — Safe `.env` loader without `source` or `eval`.
+- `mbf::config::load_env <env_file> [override:0|1]` — Safe `.env` loader without `source` or `eval` (strips unquoted inline `#` comments).
 - `mbf::config::read_secret <VAR_NAME> [fallback_file]` — Docker/K8s `*_FILE` secret reader with automatic `mbf::log::redact`.
 
 ```bash
@@ -162,7 +162,7 @@ mbf::config::ensure "/etc/hosts" "127.0.0.1 app.local"
 ## 6. `template` — Template Resolution & `{{VAR}}` Rendering
 **Detailed Guide & Function Examples**: [`docs/libraries/template.md`](libraries/template.md)
 
-Renders `.tpl` configuration templates with `# @mbf-vars:` validation and a 3-tier lookup hierarchy (`./path` -> `MBF_TEMPLATE_PATH` / `./templates/` -> `$MBF_HOME/lib/templates/`).
+Renders `.tpl` configuration templates with `# @mbf-vars:` validation and a 3-tier lookup hierarchy (`./path` -> `MBF_TEMPLATE_PATH` / `./templates/` / `~/.local/share/mbf/templates/` -> `$MBF_HOME/lib/templates/`).
 
 ### Functions
 - `mbf::template::resolve <name_or_path>` — Print resolved path to template file.

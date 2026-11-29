@@ -63,7 +63,7 @@ mbf::system::pkg_install curl jq git
 ```
 
 ### `mbf::system::pkg_is_installed <pkg>`
-Returns `0` if `<pkg>` is installed in the system package database (`dpkg-query`, `rpm -q`, `apk info -e`, or `command -v`).
+Returns `0` if `<pkg>` is installed in the system package database (`dpkg-query`, `rpm -q`, `apk info -e`, `pacman -Q`, `brew list --versions`, or `command -v`).
 
 ```bash
 if ! mbf::system::pkg_is_installed "nginx"; then
@@ -100,7 +100,7 @@ fi
 ## 4. User, SSH Key & Sudoers Management
 
 ### `mbf::system::user_exists <username>` & `mbf::system::user_ensure <username> [home_dir] [shell]`
-Checks whether a system user exists, or creates the user idempotently with `useradd -m`.
+Checks whether a system user exists, or creates the user idempotently with `useradd -m` (or Alpine `adduser -D` fallback).
 
 ```bash
 if ! mbf::system::user_exists "deployer"; then
@@ -109,7 +109,7 @@ fi
 ```
 
 ### `mbf::system::ssh_key_add <username> "<pubkey>" [auth_file]` & `mbf::system::ssh_key_remove <username> <pattern> [auth_file]`
-Idempotently adds or removes an SSH public key in `<username>`'s `~/.ssh/authorized_keys` with strict `700`/`600` permissions (no `eval`).
+Idempotently adds or removes an SSH public key in `<username>`'s `~/.ssh/authorized_keys` (or a custom `[auth_file]` path) with strict `700`/`600` permissions (no `eval`). When a custom `[auth_file]` is passed, parent directory permissions and ownership are left untouched.
 
 ```bash
 mbf::system::ssh_key_add "deployer" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ci@deploy"

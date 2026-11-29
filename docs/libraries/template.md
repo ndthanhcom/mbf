@@ -8,9 +8,10 @@
 
 When you pass `"app/service.conf.tpl"` to `mbf::template::render`:
 1. **Direct file path**: `./app/service.conf.tpl`
-2. **Custom Template Directories**:
+2. **Custom & User-Installed Template Directories**:
    - Colon-separated directories in `MBF_TEMPLATE_PATH`
    - `<caller_script_dir>/templates/<name>[.tpl]` *(lets your project store its own templates or override built-in templates without modifying `$MBF_HOME`)*
+   - `~/.local/share/mbf/templates/<name>[.tpl]` *(installed by 3rd-party plugins via `mbf plugin add`)*
 3. **Built-in MBF Templates**:
    - `$MBF_HOME/lib/templates/<name>[.tpl]` (`script/script.sh.tpl`, `script/plugin.sh.tpl`)
 
@@ -82,7 +83,7 @@ tpl_path="$(mbf::template::resolve "script/plugin.sh.tpl")"
 echo "Using template: ${tpl_path}"
 ```
 
-### 4. `mbf::template::validate_vars <tpl_name_or_path> [KEY=val...]`
+### 5. `mbf::template::validate_vars <tpl_name_or_path> [KEY=val...]`
 Verifies that every variable listed in `# @mbf-vars:` is either passed as a `KEY=val` argument or set in the current environment. Returns `1` and logs the missing variable name if validation fails.
 
 ```bash
@@ -92,15 +93,15 @@ mbf::template::validate_vars "app/service.conf.tpl" \
     "PHP_VERSION=8.2" || exit 1
 ```
 
-### 5. `mbf::template::write_atomic <dest_file>`
+### 6. `mbf::template::write_atomic <dest_file>`
 Writes `stdin` to `<dest_file>` atomically via a temporary sibling file while preserving existing permissions and ownership.
 
 ```bash
 printf 'APP_ENV=production\nAPP_DEBUG=false\n' | mbf::template::write_atomic "/var/www/app/.env"
 ```
 
-### 6. `mbf::template::list`
-Lists all discoverable `.tpl` templates across `MBF_TEMPLATE_PATH`, `./templates/`, and `$MBF_HOME/lib/templates/`.
+### 7. `mbf::template::list`
+Lists all discoverable `.tpl` templates across `MBF_TEMPLATE_PATH`, `./templates/`, `~/.local/share/mbf/templates/`, and `$MBF_HOME/lib/templates/`.
 
 ```bash
 mbf::template::list

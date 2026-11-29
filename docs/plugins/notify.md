@@ -31,7 +31,7 @@ mbf::notify::email "ops@example.com" "[PROD] Backup Completed" "Database dump sa
 ```
 
 ### 2. `mbf::notify::slack <message> [webhook_url]`
-Posts a JSON message (`{"text":"..."}`) to a Slack Incoming Webhook URL (uses `$MBF_SLACK_WEBHOOK` when the 2nd argument is omitted).
+Posts a JSON message (`{"text":"..."}`) to a Slack Incoming Webhook URL (uses `$MBF_SLACK_WEBHOOK` when the 2nd argument is omitted) and automatically redacts the webhook URL from logs and dry-run output.
 
 ```bash
 export MBF_SLACK_WEBHOOK="https://hooks.slack.com/services/T000/B000/XXXX"
@@ -39,7 +39,7 @@ mbf::notify::slack "Magento 2 deployment v2.4.7 finished on prod-web01."
 ```
 
 ### 3. `mbf::notify::telegram <message> [bot_token] [chat_id]`
-Sends a message via the Telegram Bot API (`sendMessage`). Uses `$MBF_TELEGRAM_BOT_TOKEN` and `$MBF_TELEGRAM_CHAT_ID` when arguments 2 and 3 are omitted.
+Sends a message via the Telegram Bot API (`sendMessage`), automatically redacting `<bot_token>` from logs and dry-run output. Uses `$MBF_TELEGRAM_BOT_TOKEN` and `$MBF_TELEGRAM_CHAT_ID` when arguments 2 and 3 are omitted.
 
 ```bash
 export MBF_TELEGRAM_BOT_TOKEN="123456:ABC-DEF"
@@ -50,7 +50,7 @@ mbf::notify::telegram "High load average detected on prod-web01 (12.4)"
 ### 4. `mbf::notify::webhook <job_id> <step> <status> <message> [webhook_url]`
 Sends a structured JSON telemetry event to `[webhook_url]` (or `$MBF_SAAS_WEBHOOK_URL`):
 - Fields: `job_id`, `host`, `step`, `status`, `message`, `timestamp` (UTC ISO-8601), and `signature`.
-- When `MBF_SAAS_SECRET` is set, `signature` contains the HMAC-SHA256 hex digest of `<job_id>:<step>:<status>:<timestamp>:<message>`.
+- When `MBF_SAAS_SECRET` is set, `signature` contains the HMAC-SHA256 hex digest of `<job_id>:<step>:<status>:<timestamp>:<message>`. Fails closed (returns `1`) if `MBF_SAAS_SECRET` is set but `openssl` is not installed.
 
 ```bash
 export MBF_SAAS_WEBHOOK_URL="https://ops.example.com/api/v1/events"

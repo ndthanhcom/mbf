@@ -97,7 +97,7 @@ function mbf::net::request() {
         for hdr in ${MBF_HTTP_HEADERS[@]+"${MBF_HTTP_HEADERS[@]}"}; do
             args+=(-H "$hdr")
         done
-        [ -n "$body" ] && args+=(-H "Content-Type: $content_type" --data "$body")
+        [ -n "$body" ] && args+=(-H "Content-Type: $content_type" --data-raw "$body")
         curl "${args[@]}" "$url"
     elif command -v wget >/dev/null 2>&1; then
         local -a wargs=(-qO- --timeout="$timeout" --method="$method")
@@ -172,7 +172,7 @@ function mbf::net::fetch() {
     for hdr in ${MBF_HTTP_HEADERS[@]+"${MBF_HTTP_HEADERS[@]}"}; do
         args+=(-H "$hdr")
     done
-    [ -n "$body" ] && args+=(-H "Content-Type: $content_type" --data "$body")
+    [ -n "$body" ] && args+=(-H "Content-Type: $content_type" --data-raw "$body")
     args+=(-w $'\n%{http_code}')
 
     raw="$(curl "${args[@]}" "$url")" || {

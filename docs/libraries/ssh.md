@@ -21,6 +21,7 @@ Agentless SSH remote execution, `ControlMaster` connection multiplexing, file up
 | `MBF_SSH_MUX_DIR` | `$MBF_RUNTIME_DIR/ssh-mux` | Per-user `0700` directory for `ControlMaster` Unix sockets |
 | `MBF_SSH_CONTROL_PERSIST` | `60` | Seconds to keep idle multiplexed socket alive |
 | `MBF_SSH_PARALLEL` | `0` | Set to `1` to run `mbf::ssh::run_many` concurrently |
+| `MBF_SSH_MAX_JOBS` | `10` | Maximum concurrent jobs when `MBF_SSH_PARALLEL=1` (`0` = unlimited) |
 | `MBF_SSH_SELF_REMOVE` | `0` | Set to `1` to stage `exec_script` as a `0700` remote temp file that deletes itself on exit/error |
 
 ---

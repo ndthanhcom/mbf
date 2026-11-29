@@ -32,7 +32,8 @@
 | `MBF_AI_CMD` | Optional custom executable receiving the prompt string as `$1`. |
 | `MBF_AI_TIMEOUT` | Maximum execution timeout in seconds (default: `60`). |
 | `MBF_AI_MAX_CONTEXT_BYTES` | Maximum context bytes read from files or stdin before tail-truncating (default: `32768`; `0` = unlimited). |
-| `MBF_AI_REDACT` | Set to `"1"` (default) to scrub `MBF_LOG_REDACT` secrets and common credentials (`Bearer`, `sk-`, `ghp_`, `AKIA`, `password=...`) before sending to any LLM. |
+| `MBF_AI_REDACT` | Set to `"1"` (default) to scrub `MBF_LOG_REDACT` secrets and common credentials (`Bearer`, `sk-`, `ghp_`, `AKIA`, quoted & unquoted `password`/`secret`/`api_key`) before sending to any LLM. |
+| `MBF_AI_ALLOW_AUTO_EXEC` | Set to `"1"` alongside `MBF_YES=1` to permit non-interactive command execution in `mbf::ai::run` (default: `"0"`, refuses blind `MBF_YES=1`). |
 
 ---
 
@@ -95,7 +96,7 @@ echo "Suggested command: ${suggested_cmd}"
 ```
 
 ### 6. `mbf::ai::ask_json "<prompt>" [context_file_or_dash]`
-Requests a machine-readable raw JSON response (strips markdown fences and validates `{...}` or `[...]`) so DevOps scripts can branch reliably using `mbf::json::get` or `jq`.
+Requests a machine-readable raw JSON response (strips markdown fences and validates `{...}` or `[...]`, plus structural `jq empty` validation when `jq` is installed) so DevOps scripts can branch reliably using `mbf::json::get` or `jq`.
 
 ```bash
 res="$(mbf::ai::ask_json 'Return {"severity":"low|high","restart":true|false} for this log' /var/log/nginx/error.log)"
@@ -103,7 +104,7 @@ severity="$(mbf::json::get "$res" "severity")"
 ```
 
 ### 7. `mbf::ai::run "<task_description>"`
-Safe human-in-the-loop command runner: generates a command via `mbf::ai::cmd`, prints it to stderr, requires explicit confirmation via `mbf::exec::confirm` (defaults to `n`; never auto-runs in `CI=1` unless `MBF_YES=1`), and runs it via `mbf::exec::run`.
+Safe human-in-the-loop command runner: generates a command via `mbf::ai::cmd`, prints it to stderr, requires explicit confirmation via `mbf::exec::confirm` (defaults to `n`; auto-execution under `MBF_YES=1` is refused unless `MBF_AI_ALLOW_AUTO_EXEC=1` is also explicitly set), and runs it via `mbf::exec::run`.
 
 ```bash
 mbf::ai::run "show the 10 largest files in /var/log"
