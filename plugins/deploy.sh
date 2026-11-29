@@ -520,6 +520,7 @@ function mbf::deploy::run() {
                 printf '%s\n' '#!/usr/bin/env bash'
             fi
             printf '_mbf_dp=%s\n' "$q_target"
+            printf '_mbf_dp="${_mbf_dp%%/}"\n'
             printf '[ -d "${_mbf_dp}/current" ] && _mbf_dp="${_mbf_dp}/current"\n'
             printf 'cd "$_mbf_dp" || exit 1\n'
             printf 'export MBF_RELEASE_PATH="$_mbf_dp"\n'
@@ -541,7 +542,7 @@ function mbf::deploy::run() {
 
     local remote_runner='
 set -eu
-target_path="$1"
+target_path="${1%/}"
 shift
 if [ -d "${target_path}/current" ]; then
     target_path="${target_path}/current"

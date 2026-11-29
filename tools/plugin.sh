@@ -455,6 +455,26 @@ function _mbf_plugin_install_from_dir() {
         fi
     fi
 
+    # Prune stale libs/plugins/templates removed since the previous install of `$p_name`
+    if [ -f "$reg_file" ]; then
+        local prev_row
+        prev_row="$(MBF_N="$p_name" awk -F'|' '$0 !~ /^#/ && $1 == ENVIRON["MBF_N"] { print; exit }' "$reg_file")"
+        if [ -n "$prev_row" ]; then
+            # shellcheck disable=SC2034
+            local _pn _pv _ps _pc old_pls old_tpls _os _ot old_lbs old_item
+            IFS='|' read -r _pn _pv _ps _pc old_pls old_tpls _os _ot old_lbs <<< "$prev_row"
+            for old_item in ${old_lbs//,/ }; do
+                [ -n "$old_item" ] && [[ ",${installed_libs}," != *",${old_item},"* ]] && rm -f "${libs_dir}/${old_item}"
+            done
+            for old_item in ${old_pls//,/ }; do
+                [ -n "$old_item" ] && [[ ",${installed_plugins}," != *",${old_item},"* ]] && rm -f "${plugins_dir}/${old_item}"
+            done
+            for old_item in ${old_tpls//,/ }; do
+                [ -n "$old_item" ] && [[ ",${installed_tpls}," != *",${old_item},"* ]] && rm -f "${tpls_dir}/${old_item}"
+            done
+        fi
+    fi
+
     _mbf_plugin_registry_set "$reg_file" "$p_name" "$p_ver" "$orig_source" "$p_compat" \
         "$installed_plugins" "$installed_tpls" "$installed_scripts" "$installed_libs"
 

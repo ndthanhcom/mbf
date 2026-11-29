@@ -529,9 +529,20 @@ function mbf::exporter::run() {
 
     _mbf_export_emit_standalone "$output_script" "$_EXP_SHEBANG" "$base_name" "$shaken_code" "$_EXP_BODY"
 
+    # Deduplicate collected system package requirements while preserving order
+    local dedup_sys_pkgs="" pkg
+    local -A seen_pkgs=()
+    for pkg in $_EXP_SYS_PKGS; do
+        [ -n "$pkg" ] || continue
+        if [ -z "${seen_pkgs[$pkg]:-}" ]; then
+            seen_pkgs["$pkg"]=1
+            dedup_sys_pkgs="${dedup_sys_pkgs} ${pkg}"
+        fi
+    done
+
     # 5. Copy bundle assets, custom templates, and INSTALL.md if bundle_dir is active
     if [ -n "$bundle_dir" ]; then
-        _mbf_export_copy_bundle_assets "$bundle_dir" "$script_dir" "$(basename "$output_script")" "${_EXP_SYS_PKGS# }" "$_EXP_HAS_NODE" "$_EXP_HAS_PYTHON" "$_EXP_HAS_AI" ${_EXP_ASSETS[@]+"${_EXP_ASSETS[@]}"}
+        _mbf_export_copy_bundle_assets "$bundle_dir" "$script_dir" "$(basename "$output_script")" "${dedup_sys_pkgs# }" "$_EXP_HAS_NODE" "$_EXP_HAS_PYTHON" "$_EXP_HAS_AI" ${_EXP_ASSETS[@]+"${_EXP_ASSETS[@]}"}
     elif grep -qE '[a-zA-Z0-9_./-]+\.tpl' "$output_script" 2>/dev/null; then
         mbf::log::info "Note: exported script references .tpl template(s); pass --bundle-dir <dir> to bundle templates with the script"
     fi
