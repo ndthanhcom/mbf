@@ -78,13 +78,15 @@ EOF
         "$@"
 }
 
-# Compute a short, filesystem-safe ControlPath socket for `<host>` (Unix sockets limit ~104 chars)
+# Compute a short, collision-resistant ControlPath socket for `<host>` (Unix sockets limit ~104 chars)
 function _mbf_ssh_mux_path() {
     local host="$1"
     local port="${MBF_SSH_PORT:-22}"
     local safe="${host//[^a-zA-Z0-9._-]/_}"
-    safe="${safe:0:40}"
-    printf '%s/mbf_%s_%s.sock\n' "${MBF_SSH_MUX_DIR}" "$safe" "$port"
+    local hash
+    hash="$(printf '%s:%s' "$host" "$port" | cksum | awk '{print $1}')"
+    safe="${safe:0:24}"
+    printf '%s/mbf_%s_%s_%s.sock\n' "${MBF_SSH_MUX_DIR}" "$safe" "$hash" "$port"
 }
 
 # Safely shell-quote arguments into a single command string for remote execution
@@ -124,7 +126,7 @@ function _mbf_ssh_build_opts() {
         local -a extra=()
         local opt
         read -r -a extra <<< "$MBF_SSH_OPTS"
-        for opt in "${extra[@]}"; do
+        for opt in ${extra[@]+"${extra[@]}"}; do
             if [ "$mode" == "scp" ] && [ "$opt" == "-p" ]; then
                 _MBF_SSH_ARGS+=(-P)
             else

@@ -171,6 +171,15 @@ function mbf::deploy::shared() {
         return 0
     fi
 
+    local rel_check
+    for rel_check in ${MBF_DEPLOY_SHARED_DIRS[@]+"${MBF_DEPLOY_SHARED_DIRS[@]}"} ${MBF_DEPLOY_SHARED_FILES[@]+"${MBF_DEPLOY_SHARED_FILES[@]}"}; do
+        [ -n "$rel_check" ] || continue
+        if [[ "$rel_check" == /* ]] || [[ "/${rel_check}/" == *"/../"* ]]; then
+            mbf::log::error "mbf::deploy::shared: unsafe relative path '${rel_check}' (must not start with '/' or contain '..')"
+            return 1
+        fi
+    done
+
     if mbf::is_dryrun; then
         mbf::log::info "[DRYRUN] [deploy:${host}] Would link ${dir_count} shared dir(s) and ${file_count} shared file(s) into ${release_path}"
         return 0

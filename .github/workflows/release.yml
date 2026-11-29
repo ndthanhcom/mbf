@@ -16,6 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify Tag Matches MBF_VERSION
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          FILE_VER="$(bash bin/mbf version | sed 's/^mbf v//')"
+          if [ "$TAG_VER" != "$FILE_VER" ]; then
+            echo "Error: Git tag '${GITHUB_REF_NAME}' does not match MBF_VERSION '${FILE_VER}'" >&2
+            exit 1
+          fi
+
       - name: Run ShellCheck (-S warning)
         run: |
           for f in framework.sh bin/mbf lib/*.sh plugins/*.sh tools/*.sh install.sh; do

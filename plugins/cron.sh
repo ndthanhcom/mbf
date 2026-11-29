@@ -16,7 +16,9 @@ _MBF_CRON_DISABLED_PREFIX="#MBF_DISABLED# "
 function _mbf_cron_read() {
     local user="${1:-}"
     if [ -n "${MBF_CRONTAB_FILE:-}" ]; then
-        [ -f "$MBF_CRONTAB_FILE" ] && cat "$MBF_CRONTAB_FILE"
+        if [ -f "$MBF_CRONTAB_FILE" ]; then
+            cat "$MBF_CRONTAB_FILE"
+        fi
     elif [ -n "$user" ]; then
         crontab -u "$user" -l 2>/dev/null || true
     else

@@ -20,38 +20,40 @@ function _mbf_export_find_module() {
     _mbf_resolve_path "$raw" "$script_dir"
 }
 
-# Recursively expand module list with `# mbf:requires` headers in topological order.
+# Recursively expand module list with `# mbf:requires` headers in post-order topological order
+# (dependencies always emit before dependents so `# mbf:state_start/end` blocks initialize in order).
 # Returns 1 immediately if any requested or required module cannot be resolved.
 function _mbf_export_collect_modules() {
     local script_dir="$1"
     shift
-    local -a queue=("$@")
-    local -a result=("${MBF_HOME}/framework.sh" "${MBF_HOME}/lib/log.sh")
-    declare -A seen=(
+    local -a _exp_result=("${MBF_HOME}/framework.sh" "${MBF_HOME}/lib/log.sh")
+    local -A _exp_seen=(
         ["${MBF_HOME}/framework.sh"]=1
         ["${MBF_HOME}/lib/log.sh"]=1
     )
 
-    local idx=0 mod mod_file reqs req
-    while [ "$idx" -lt "${#queue[@]}" ]; do
-        mod="${queue[$idx]}"
-        idx=$((idx + 1))
-        [ -z "$mod" ] && continue
+    function _mbf_export_dfs() {
+        local mod="$1" mod_file reqs req
+        [ -z "$mod" ] && return 0
         if ! mod_file="$(_mbf_export_find_module "$mod" "$script_dir")"; then
             mbf::log::error "Export error: unresolved library or plugin '$mod' (searched MBF_PLUGIN_PATH, ${script_dir}/{lib,plugins}, ${MBF_HOME}/{lib,plugins})"
             return 1
         fi
-        if [ -z "${seen[$mod_file]:-}" ]; then
-            seen["$mod_file"]=1
-            reqs="$(_mbf_read_requires "$mod_file")"
-            for req in $reqs; do
-                queue+=("$req")
-            done
-            result+=("$mod_file")
-        fi
+        [ -n "${_exp_seen[$mod_file]:-}" ] && return 0
+        _exp_seen["$mod_file"]=1
+        reqs="$(_mbf_read_requires "$mod_file")"
+        for req in $reqs; do
+            _mbf_export_dfs "$req" || return 1
+        done
+        _exp_result+=("$mod_file")
+    }
+
+    local m
+    for m in "$@"; do
+        _mbf_export_dfs "$m" || return 1
     done
 
-    printf '%s\n' "${result[@]}"
+    printf '%s\n' "${_exp_result[@]}"
 }
 
 # Resolve a local non-mbf `source` file relative to the input script's directory
@@ -87,6 +89,15 @@ function _mbf_export_tree_shake() {
     shift 2
     awk -v full_mode="$full_module" -v user_file="$user_file" '
     # --- Phase 1: Collect state blocks, module functions, and user script code ---
+    FNR == 1 {
+        in_state = 0
+        in_fn = 0
+        cur_fn = ""
+        skip_fn = 0
+        in_heredoc = 0
+        hd_delim = ""
+        hd_strip_tab = 0
+    }
     FILENAME == user_file {
         in_user = 1
     }

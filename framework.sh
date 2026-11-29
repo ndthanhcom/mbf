@@ -98,8 +98,9 @@ function mbf::check_update() {
     if [ -r "$cache_file" ]; then
         read -r last_ts cached_ver < "$cache_file" 2>/dev/null || true
     fi
+    [[ "$last_ts" =~ ^[0-9]+$ ]] || last_ts=0
 
-    if [ "$force" -eq 1 ] || [ -z "$cached_ver" ] || [ $((now - ${last_ts:-0})) -ge "${MBF_UPDATE_CHECK_INTERVAL:-2592000}" ]; then
+    if [ "$force" -eq 1 ] || [ -z "$cached_ver" ] || [ $((now - last_ts)) -ge "${MBF_UPDATE_CHECK_INTERVAL:-2592000}" ]; then
         if command -v curl >/dev/null 2>&1; then
             remote_ver="$(curl -fsSL --connect-timeout 2 --max-time 3 "$MBF_UPDATE_URL" 2>/dev/null | grep -m1 '^MBF_VERSION=' | sed -E 's/^MBF_VERSION="([^"]+)".*/\1/' | tr -d '\r' || true)"
         fi
@@ -245,7 +246,8 @@ function mbf::is_dryrun() {
 # Usage: printf 'new content\n' | _mbf_replace_file /etc/app.conf
 function _mbf_replace_file() {
     local file="$1"
-    local stage="${file}.mbf.tmp.$$"
+    local stage
+    stage="$(mktemp "${file}.mbf.tmp.XXXXXX")" || return 1
 
     # Regular existing file: copy it first (cp -p keeps mode/owner), then overwrite + rename
     if [ -f "$file" ] && [ ! -L "$file" ] && cp -p "$file" "$stage" 2>/dev/null; then

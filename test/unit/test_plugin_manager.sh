@@ -246,6 +246,27 @@ EOF
     assert_eq "1" "$doc_rc" "Doctor must reject CLI plugin colliding with core command"
 
     bash "${MBF_HOME}/bin/mbf" plugin remove "mbf-git-local" >/dev/null
+
+    # 5. Security: reject path traversal in manifest name/paths and `plugin run`
+    local evil_repo="${work_dir}/evil-pkg"
+    mkdir -p "$evil_repo"
+    cat <<'EOF' > "${evil_repo}/README.md"
+<!-- mbf:manifest:start -->
+| Field | Value |
+| :--- | :--- |
+| **name** | `../escape` |
+| **version** | `1.0.0` |
+| **mbf-compat** | `>=1.0.0` |
+| **plugins** | `../../outside.sh` |
+<!-- mbf:manifest:end -->
+EOF
+    local sec_rc=0
+    mbf::plugin::add "$evil_repo" >/dev/null 2>&1 || sec_rc=$?
+    assert_eq "1" "$sec_rc" "Manifest with path traversal must be rejected"
+    sec_rc=0
+    mbf::plugin::run "pkg" "../outside.sh" >/dev/null 2>&1 || sec_rc=$?
+    assert_eq "1" "$sec_rc" "plugin run with '..' script path must be rejected"
+
     unset MBF_USER_DATA_DIR MBF_USER_PLUGINS_DIR
 }
 

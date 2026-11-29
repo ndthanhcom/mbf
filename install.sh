@@ -96,23 +96,31 @@ configure_rc_file() {
         touch "$rc_file"
     fi
 
-    # Remove any previous MBF block (CRLF-safe) or legacy unmarked MBF lines before writing updated block
-    local tmp_rc="${rc_file}.mbf.tmp.$$"
-    awk -v start="$marker_start" -v end="$marker_end" '
+    # Remove any previous MBF block (CRLF-safe; only strips block when both start & end markers exist)
+    local tmp_rc has_pair=0
+    tmp_rc="$(mktemp "${rc_file}.mbf.tmp.XXXXXX")" || return 1
+    if grep -Fq "$marker_start" "$rc_file" 2>/dev/null && grep -Fq "$marker_end" "$rc_file" 2>/dev/null; then
+        has_pair=1
+    fi
+    awk -v start="$marker_start" -v end="$marker_end" -v has_pair="$has_pair" '
         {
             line = $0
             sub(/\r$/, "", line)
             sub(/[[:space:]]+$/, "", line)
         }
-        line == start { skip = 1; next }
-        line == end   { skip = 0; next }
+        has_pair == 1 && line == start { skip = 1; next }
+        has_pair == 1 && line == end   { skip = 0; next }
         skip          { next }
         line ~ /^export[[:space:]]+MBF_HOME=/ { next }
         line ~ /^export[[:space:]]+PATH="\$MBF_HOME\/bin:\$PATH"$/ { next }
         line ~ /mbf completion (bash|zsh)/ { next }
         { print }
     ' "$rc_file" > "$tmp_rc"
-    mv "$tmp_rc" "$rc_file"
+    if [ -L "$rc_file" ]; then
+        cat "$tmp_rc" > "$rc_file" && rm -f "$tmp_rc"
+    else
+        mv -f "$tmp_rc" "$rc_file"
+    fi
 
     cat <<EOF >> "$rc_file"
 $marker_start

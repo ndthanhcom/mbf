@@ -42,6 +42,7 @@ function mbf::net::auth_basic() {
     [ -n "$pass" ] && mbf::log::redact "$pass"
     local encoded
     encoded="$(mbf::str::b64_encode "${user}:${pass}")"
+    [ -n "$encoded" ] && mbf::log::redact "$encoded"
     mbf::net::header_add "Authorization: Basic ${encoded}"
 }
 
@@ -236,7 +237,8 @@ function mbf::net::download() {
     fi
 
     mkdir -p "$(dirname "$dest")" 2>/dev/null || true
-    local tmp_dest="${dest}.mbf.part.$$"
+    local tmp_dest
+    tmp_dest="$(mktemp "${dest}.mbf.part.XXXXXX")" || return 1
     local hdr
 
     if command -v curl >/dev/null 2>&1; then

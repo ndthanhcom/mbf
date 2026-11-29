@@ -25,6 +25,9 @@ function mbf::notify::email() {
     local body="${3:-}"
     local from="${MBF_MAIL_FROM:-}"
     [ -n "$from" ] || from="mbf@$(hostname 2>/dev/null || echo localhost)"
+    to="${to//[$'\r\n']/ }"
+    subject="${subject//[$'\r\n']/ }"
+    from="${from//[$'\r\n']/ }"
 
     if [ -z "$to" ]; then
         mbf::log::error "mbf::notify::email: recipient address is required (arg 1 or MBF_MAIL_TO)"
@@ -62,6 +65,7 @@ function mbf::notify::slack() {
         mbf::log::error "mbf::notify::slack: message and webhook URL (or MBF_SLACK_WEBHOOK) are required"
         return 1
     fi
+    mbf::log::redact "$webhook"
 
     local payload
     payload="$(mbf::json::object "text=${message}")"
@@ -82,6 +86,7 @@ function mbf::notify::telegram() {
         mbf::log::error "mbf::notify::telegram: message, token, and chat_id are required"
         return 1
     fi
+    mbf::log::redact "$token"
 
     local api_url="${MBF_TELEGRAM_API_BASE:-https://api.telegram.org}/bot${token}/sendMessage"
     local payload

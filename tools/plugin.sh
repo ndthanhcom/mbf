@@ -42,6 +42,18 @@ function _mbf_plugin_is_reserved_cmd() {
     esac
 }
 
+# Validate a safe package/plugin identifier (no slashes, `..`, or `|`)
+function _mbf_plugin_safe_name() {
+    local name="${1:-}"
+    [[ -n "$name" && "$name" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ && "$name" != *".."* ]]
+}
+
+# Validate a safe relative path inside a plugin repo (no leading `/`, `..` segments, or `|`)
+function _mbf_plugin_safe_relpath() {
+    local p="${1:-}"
+    [[ -n "$p" && "$p" != /* && "/${p}/" != *"/../"* && "$p" != *"|"* ]]
+}
+
 # Inspect an installed plugin `.sh` file for `function mbf::<mod>::cli` and display injected CLI commands
 function _mbf_plugin_report_cli() {
     local file_path="$1"
@@ -217,6 +229,8 @@ function _mbf_plugin_registry_set() {
     if [ -f "$reg_file" ]; then
         existing="$(MBF_N="$name" awk -F'|' '$0 ~ /^#/ || $1 != ENVIRON["MBF_N"] { print }' "$reg_file")"
     fi
+    local tmp_reg
+    tmp_reg="$(mktemp "${reg_file}.tmp.XXXXXX")" || return 1
     {
         if [ -n "$existing" ]; then
             printf '%s\n' "$existing"
@@ -224,15 +238,17 @@ function _mbf_plugin_registry_set() {
             printf '# name|version|source|mbf_compat|plugins|templates|scripts|installed_at|libs\n'
         fi
         printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$name" "$ver" "$src" "$compat" "$plugins_csv" "$tpls_csv" "$scripts_csv" "$ts" "$libs_csv"
-    } > "${reg_file}.tmp.$$" && mv -f "${reg_file}.tmp.$$" "$reg_file"
+    } > "$tmp_reg" && mv -f "$tmp_reg" "$reg_file"
 }
 
 # Remove a package entry from `.installed_plugins`
 function _mbf_plugin_registry_del() {
     local reg_file="$1" name="$2"
     [ -f "$reg_file" ] || return 0
-    MBF_N="$name" awk -F'|' '$0 ~ /^#/ || $1 != ENVIRON["MBF_N"] { print }' "$reg_file" > "${reg_file}.tmp.$$" \
-        && mv -f "${reg_file}.tmp.$$" "$reg_file"
+    local tmp_reg
+    tmp_reg="$(mktemp "${reg_file}.tmp.XXXXXX")" || return 1
+    MBF_N="$name" awk -F'|' '$0 ~ /^#/ || $1 != ENVIRON["MBF_N"] { print }' "$reg_file" > "$tmp_reg" \
+        && mv -f "$tmp_reg" "$reg_file"
 }
 
 # Auto-discover libs, plugins, templates, and scripts in a zero-manifest local directory
@@ -363,6 +379,20 @@ function _mbf_plugin_install_from_dir() {
     tpls_dir="${data_dir}/templates"
     repos_dir="${data_dir}/repos"
     reg_file="$(_mbf_plugin_registry_file)"
+
+    # Security: validate package name and every manifest path before mutating user directories
+    if ! _mbf_plugin_safe_name "$p_name"; then
+        mbf::log::error "Invalid plugin package name '${p_name}' (must match [a-zA-Z0-9][a-zA-Z0-9._-]* without '..')"
+        return 1
+    fi
+    local chk_p
+    for chk_p in ${p_libs//,/ } ${p_plugins//,/ } ${p_tpls//,/ } ${p_scripts//,/ }; do
+        [ -n "$chk_p" ] || continue
+        if ! _mbf_plugin_safe_relpath "$chk_p"; then
+            mbf::log::error "Unsafe manifest path '${chk_p}' in '${p_name}' (must be relative without '..' or '|')"
+            return 1
+        fi
+    done
 
     mkdir -p "$plugins_dir" "$repos_dir" || return 1
 
@@ -519,20 +549,26 @@ function mbf::plugin::add() {
         local plugins_dir reg_file dst_name dst
         plugins_dir="$(_mbf_plugin_plugins_dir)"
         reg_file="$(_mbf_plugin_registry_file)"
-        mkdir -p "$plugins_dir" || return 1
 
         dst_name="${name_override:-$(basename "$norm_src" .sh)}"
-        dst="${plugins_dir}/${dst_name%.sh}.sh"
-        cp "$norm_src" "$dst" || return 1
-
-        # shellcheck disable=SC1091
-        source "${MBF_HOME}/tools/doctor.sh"
-        if ! mbf::doctor::run "$dst"; then
-            rm -f "$dst"
+        dst_name="${dst_name%.sh}"
+        if ! _mbf_plugin_safe_name "$dst_name"; then
+            mbf::log::error "Invalid plugin name '${dst_name}'"
             return 1
         fi
-        _mbf_plugin_registry_set "$reg_file" "${dst_name%.sh}" "local" "$norm_src" "*" "${dst_name%.sh}.sh" "" "" ""
-        mbf::log::ok "Installed user plugin '${dst_name%.sh}' -> $dst"
+
+        # Validate BEFORE copying so a failing doctor check never overwrites/deletes an existing plugin
+        # shellcheck disable=SC1091
+        source "${MBF_HOME}/tools/doctor.sh"
+        if ! mbf::doctor::run "$norm_src"; then
+            return 1
+        fi
+
+        mkdir -p "$plugins_dir" || return 1
+        dst="${plugins_dir}/${dst_name}.sh"
+        cp "$norm_src" "$dst" || return 1
+        _mbf_plugin_registry_set "$reg_file" "$dst_name" "local" "$norm_src" "*" "${dst_name}.sh" "" "" ""
+        mbf::log::ok "Installed user plugin '${dst_name}' -> $dst"
         _mbf_plugin_report_cli "$dst"
         return 0
     fi
@@ -732,6 +768,10 @@ function mbf::plugin::run() {
 
     if [ -z "$pkg" ] || [ -z "$script" ]; then
         mbf::log::error "Usage: mbf plugin run <package_name> <script.sh> [args...]"
+        return 1
+    fi
+    if ! _mbf_plugin_safe_name "$pkg" || ! _mbf_plugin_safe_relpath "$script"; then
+        mbf::log::error "mbf plugin run: unsafe package or script path ('${pkg}', '${script}')"
         return 1
     fi
 

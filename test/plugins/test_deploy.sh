@@ -147,6 +147,13 @@ EOF
     chmod +x "$cli_deploy_script"
     assert_eq "LOCAL_DEPLOY_SCRIPT_RAN:--dry-run" "$(bash "${MBF_HOME}/bin/mbf" deploy "$cli_deploy_script" --dry-run)"
     assert_contains "$(bash "${MBF_HOME}/bin/mbf" deploy releases "deploy@web-01" "$deploy_path")" "* 20261129_100000 (current)"
+
+    # 4. Security: reject path traversal or absolute paths in MBF_DEPLOY_SHARED_DIRS
+    MBF_DEPLOY_SHARED_DIRS=("../escape")
+    local bad_shared_rc=0
+    mbf::deploy::shared "deploy@web-01" "$deploy_path" "$rel" >/dev/null 2>&1 || bad_shared_rc=$?
+    assert_eq "1" "$bad_shared_rc" "mbf::deploy::shared must reject '..' traversal paths"
+    MBF_DEPLOY_SHARED_DIRS=()
 }
 
 function test_deploy_fetch_git_upload_release_and_dryrun() {

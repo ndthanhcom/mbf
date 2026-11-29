@@ -34,8 +34,10 @@ function test_notify_email_slack_telegram_and_alert_channels() {
 
     local alert_out
     alert_out="$(mbf::notify::alert "HIGH LOAD" "Load average is 14.2 on web01" 2>&1)"
-    assert_contains "$alert_out" "https://hooks.slack.com/services/T00/B00/X00"
-    assert_contains "$alert_out" "https://api.telegram.org/bot123456:ABC/sendMessage"
+    assert_contains "$alert_out" "Would HTTP POST ***"
+    assert_contains "$alert_out" "https://api.telegram.org/bot***/sendMessage"
+    assert_not_contains "$alert_out" "T00/B00/X00"
+    assert_not_contains "$alert_out" "123456:ABC"
     assert_contains "$alert_out" "Would send email to 'admin@example.com'"
     MBF_DRYRUN="0"
 }

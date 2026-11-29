@@ -220,7 +220,8 @@ function mbf::template::write_atomic() {
         return $?
     fi
 
-    local tmp_out="${dest_file}.mbf.tmp.$$"
+    local tmp_out
+    tmp_out="$(mktemp "${dest_file}.mbf.tmp.XXXXXX")" || return 1
     cat > "$tmp_out" || { rm -f "$tmp_out"; return 1; }
     mv -f "$tmp_out" "$dest_file"
 }
@@ -239,7 +240,7 @@ function mbf::template::list() {
     [ -n "${MBF_HOME:-}" ] && [ -d "${MBF_HOME}/lib/templates" ] && roots+=("${MBF_HOME}/lib/templates")
 
     local r f
-    for r in "${roots[@]}"; do
+    for r in ${roots[@]+"${roots[@]}"}; do
         while IFS= read -r -d '' f; do
             [ -n "$f" ] || continue
             printf '%s\n' "${f#"${r}/"}"

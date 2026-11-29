@@ -323,6 +323,7 @@ function mbf::ai::ask() {
     if [ "${#cli_prompt}" -gt 65536 ]; then
         local short_instr="$base_prompt"
         [ -n "${MBF_AI_SYSTEM:-}" ] && short_instr="System: ${MBF_AI_SYSTEM}"$'\n\n'"${base_prompt}"
+        short_instr="$(_mbf_ai_sanitize "$short_instr")"
         local last_idx=$(( ${#_MBF_AI_ARGV[@]} - 1 ))
         _MBF_AI_ARGV[$last_idx]="$short_instr"
         local sanitized_ctx

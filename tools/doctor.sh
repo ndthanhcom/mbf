@@ -22,6 +22,12 @@ function mbf::doctor::run() {
 
     printf '=== MBF Doctor Diagnostics: %s ===\n' "$target"
 
+    # 0. Verify Bash syntax (`bash -n`)
+    if ! bash -n "$target" 2>/dev/null; then
+        mbf::log::error "Bash syntax error in $base_name (run 'bash -n $target' for details)"
+        errors=$((errors + 1))
+    fi
+
     # 1. Check if file is a custom library/plugin (`# @mbf-module:`)
     local mod_tag api_tag
     mod_tag="$(grep -m1 '^# @mbf-module:' "$target" 2>/dev/null | sed 's/^# @mbf-module:[[:space:]]*//' | tr -d '\r')"

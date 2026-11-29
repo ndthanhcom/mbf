@@ -122,7 +122,7 @@ function mbf::system::pkg_update() {
     pm="$(mbf::system::pkg_manager || echo unknown)"
     case "$pm" in
         pkg)     mbf::exec::run pkg update -y ;;
-        apt-get) DEBIAN_FRONTEND=noninteractive mbf::system::as_root apt-get update -qq ;;
+        apt-get) mbf::system::as_root env DEBIAN_FRONTEND=noninteractive apt-get update -qq ;;
         dnf)     mbf::system::as_root dnf makecache -q ;;
         yum)     mbf::system::as_root yum makecache -q ;;
         apk)     mbf::system::as_root apk update -q ;;
@@ -140,7 +140,7 @@ function mbf::system::pkg_install() {
     pm="$(mbf::system::pkg_manager || echo unknown)"
     case "$pm" in
         pkg)     mbf::exec::run pkg install -y "$@" ;;
-        apt-get) DEBIAN_FRONTEND=noninteractive mbf::system::as_root apt-get install -y -qq "$@" ;;
+        apt-get) mbf::system::as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" ;;
         dnf)     mbf::system::as_root dnf install -y -q "$@" ;;
         yum)     mbf::system::as_root yum install -y -q "$@" ;;
         apk)     mbf::system::as_root apk add --no-cache "$@" ;;
@@ -347,7 +347,8 @@ function mbf::system::sudo_nopasswd() {
         return 0
     fi
 
-    local tmp_sudoers="${TMPDIR:-/tmp}/mbf.sudoers.${username}.$$"
+    local tmp_sudoers
+    tmp_sudoers="$(mktemp "${TMPDIR:-/tmp}/mbf.sudoers.XXXXXX")" || return 1
     printf '%s\n' "$rule" > "$tmp_sudoers"
     chmod 0440 "$tmp_sudoers"
 
@@ -428,7 +429,7 @@ function mbf::system::check_cmds() {
     fi
 
     local cmd
-    for cmd in "${list[@]}"; do
+    for cmd in ${list[@]+"${list[@]}"}; do
         mbf::system::check_cmd "$cmd" || return 1
     done
     return 0
