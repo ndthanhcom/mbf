@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # mbf — Micro Bash Framework
-# Core loader, dependency & custom extension resolver, and base predicates
+# Core loader, dependency & custom library/plugin resolver, and base predicates
 #
 # Conventions used across every mbf module:
 #   - `# mbf:requires a b`  : modules loaded (in order) before this file is sourced.
@@ -144,7 +144,7 @@ function _mbf_resolve_path() {
         fi
     fi
 
-    # 2. Custom extension directories (MBF_EXT_PATH + caller script's lib/ and plugins/ + user data/plugins dirs)
+    # 2. Custom library & plugin directories (MBF_EXT_PATH + caller script's lib/ and plugins/ + user data/plugins dirs)
     local user_data="${MBF_USER_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-/tmp}/.local/share}/mbf}"
     local user_plugins="${MBF_USER_PLUGINS_DIR:-${user_data}/plugins}"
     local search_dirs="${MBF_EXT_PATH:+${MBF_EXT_PATH}:}${caller_dir}/lib:${caller_dir}/plugins:${user_plugins}:${user_data}"

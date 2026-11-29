@@ -14,7 +14,7 @@ Sourced at the top of every `mbf` script (`source "$(mbf --init)"`). Enforces Ba
 ### Functions
 - `mbf::version` — Print the current `mbf` framework version (`MBF_VERSION`).
 - `mbf::check_update [--force]` — Check once every 30 days whether a newer `mbf` version is available and suggest running `mbf version update`.
-- `mbf::use <module...>` — Load one or more libraries, plugins, or custom extensions (resolves `# mbf:requires` headers).
+- `mbf::use <module...>` — Load one or more libraries or plugins (resolves `# mbf:requires` headers).
 - `mbf::is_loaded <module>` — Return `0` if `<module>` is already loaded.
 - `mbf::init` — Optional explicit initialization (runs `mbf::exec::init_sudo` when `MBF_SUDO=1`).
 - `mbf::strict` — Enable `set -Eeuo pipefail` with an `ERR` trap that logs failing file, line, command, and exit code.
@@ -35,7 +35,7 @@ mbf::use log args exec config
 ## 1. `log` — Structured Logging & Diagnostics
 **Detailed Guide & Function Examples**: [`docs/libraries/log.md`](libraries/log.md)
 
-Loaded automatically by `framework.sh`. Provides colorized ISO-8601 terminal logging, stack traces, extension resolution tracing, and optional file logging.
+Loaded automatically by `framework.sh`. Provides colorized ISO-8601 terminal logging, stack traces, plugin resolution tracing, and optional file logging.
 
 ### Functions
 - `mbf::log::info <message>` — Log informational message (stderr by default; stdout if `MBF_LOG_STDERR=0`).

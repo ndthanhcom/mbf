@@ -96,7 +96,7 @@ Click any module name for its **detailed function-by-function guide and code exa
 | **`cron`** | [`docs/plugins/cron.md`](docs/plugins/cron.md) | Tagged idempotent crontab management (`# mbf:id=`) & non-overlapping guarded execution |
 | **`backup`** | [`docs/plugins/backup.md`](docs/plugins/backup.md) | Timestamped `.tar.gz` directory archiving, `.sha256` manifest verification & retention pruning |
 
-> Install domain-specific libraries, plugins, CLI extensions, and script packages from GitHub or a local folder via `mbf plugin add <github.com/owner/repo | ./local-dir>`.
+> Install domain-specific libraries, plugins, CLI plugins, and script packages from GitHub or a local folder via `mbf plugin add <github.com/owner/repo | ./local-dir>`.
 
 ---
 
@@ -174,10 +174,10 @@ mbf doctor scripts/deploy.sh && mbf export scripts/deploy.sh -o dist/deploy.sh
 ```text
 Core Commands:
   mbf init                                    Print path to framework.sh: source "$(mbf --init)"
-  mbf new [--ext] <name.sh>                   Create a new mbf script or custom extension scaffold
+  mbf new [--plugin] <name.sh>                Create a new mbf script or custom plugin scaffold
   mbf list                                    List available core libraries and plugins
   mbf plugin <list|add|update|remove|run>     Manage local or Git plugin & library packages
-  mbf doctor <script_or_ext.sh>               Diagnose & validate script, extensions & templates
+  mbf doctor <script_or_plugin.sh>            Diagnose & validate script, plugins & templates
   mbf export <script.sh> [-o <out>] [--bundle-dir <dir>] [--full-module]
                                               Export standalone script or full app bundle directory
   mbf remote [--self-remove] <user@host> <script.sh> [-- ...]

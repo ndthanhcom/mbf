@@ -8,9 +8,9 @@ function test_template_convention_ampersands_and_custom_override() {
     mbf::exec::tmpdir work_dir
     ext_out="${work_dir}/mycache.sh"
 
-    resolved_tpl="$(mbf::template::resolve "script/extension.sh.tpl")"
+    resolved_tpl="$(mbf::template::resolve "script/plugin.sh.tpl")"
     assert_file_exists "$resolved_tpl"
-    mbf::template::render "script/extension.sh.tpl" "$ext_out" \
+    mbf::template::render "script/plugin.sh.tpl" "$ext_out" \
         "MODULE_NAME=mycache" \
         "MODULE_UPPER=MYCACHE"
 
@@ -52,7 +52,7 @@ EOF
 
     tpl_list="$(MBF_TEMPLATE_PATH="${work_dir}/templates" mbf::template::list)"
     assert_contains "$tpl_list" "app/service.conf.tpl"
-    assert_contains "$tpl_list" "script/extension.sh.tpl"
+    assert_contains "$tpl_list" "script/plugin.sh.tpl"
 
     # Inline defaults `{{VAR:-default}}` and `render_stdout`
     assert_eq "https://api.internal:8080" "$(mbf::template::render_str 'https://{{HOST:-localhost}}:{{PORT:-8080}}' 'HOST=api.internal')"

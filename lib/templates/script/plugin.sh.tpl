@@ -3,9 +3,9 @@
 # @mbf-api: 1
 # mbf:requires log exec
 # ==============================================================================
-# Custom mbf Extension: {{MODULE_NAME}}
+# Custom mbf Plugin: {{MODULE_NAME}}
 #
-# STRICT EXTENSION RULES (Required for `mbf export` & `mbf doctor` compatibility):
+# STRICT PLUGIN RULES (Required for `mbf export` & `mbf doctor` compatibility):
 # 1. Declare dependencies at the top using `# mbf:requires <mod1> <mod2>`.
 # 2. Wrap module-level state variables inside `# mbf:state_start` / `# mbf:state_end`.
 # 3. Define functions with the `function` keyword and `<ns>::{{MODULE_NAME}}::<fn>()`
@@ -26,7 +26,7 @@ function _mbf_{{MODULE_NAME}}_validate() {
     [ -n "$target" ] || return 1
 }
 
-# Public extension function
+# Public plugin function
 # Usage: mbf::{{MODULE_NAME}}::run <target>
 function mbf::{{MODULE_NAME}}::run() {
     local target="${1:-}"

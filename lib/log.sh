@@ -2,7 +2,7 @@
 # @mbf-module: log
 # ==============================================================================
 # mbf core library: log
-# Structured terminal logging, extension diagnostics, stack traces & file sink
+# Structured terminal logging, plugin diagnostics, stack traces & file sink
 #
 # Output contract (which stream each level writes to):
 #   info, ok          -> stderr by default (`MBF_LOG_STDERR=1`), or stdout when `MBF_LOG_STDERR=0`
@@ -16,7 +16,7 @@
 #   MBF_LOG_FILE   : Log file path (default: $MBF_RUNTIME_DIR/mbf.log)
 #   MBF_LOG_STDERR : Set to "1" (default) to write info/ok to stderr; "0" for stdout
 #   MBF_DEBUG      : Set to "1" to enable debug logs and stack traces on error
-#   MBF_DEBUG_EXT  : Set to "1" to trace custom extension & template resolution
+#   MBF_DEBUG_EXT  : Set to "1" to trace custom plugin & template resolution
 #   MBF_LOG_FORMAT : Output format: `text` (default) or `json` (single-line JSON object)
 #   MBF_LOG_CI     : Set to "1" to emit GitHub Actions `::warning::`/`::error::` annotations
 #   NO_COLOR       : Set to non-empty to disable ANSI terminal colors (also auto-disabled off-TTY)
@@ -202,7 +202,7 @@ function mbf::log::debug() {
     return 0
 }
 
-# Dedicated logger for troubleshooting custom extensions, module loading & template resolution
+# Dedicated logger for troubleshooting custom libraries/plugins & template resolution
 function mbf::log::debug_ext() {
     if mbf::log::is_debug_ext; then
         local loc

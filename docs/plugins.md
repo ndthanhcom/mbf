@@ -128,4 +128,4 @@ mbf plugin run <package_name> <script.sh> [...]  # Execute an extended script fr
 mbf plugin remove <package_name>                 # Cleanly remove package, libs, plugins & templates
 ```
 
-See [`docs/extending.md`](extending.md) for the CLI extension contract (`mbf::<mod>::cli`) and `README.md` manifest table specification.
+See [`docs/extending.md`](extending.md) for the CLI plugin contract (`mbf::<mod>::cli`) and `README.md` manifest table specification.

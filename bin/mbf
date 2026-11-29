@@ -99,10 +99,10 @@ function mbf_cli_help() {
         '' \
         'Core Commands:' \
         '  mbf init                                    Print path to framework.sh: source "$(mbf --init)"' \
-        '  mbf new [--ext] <name.sh>                   Create a new mbf script or custom extension scaffold' \
+        '  mbf new [--plugin] <name.sh>                Create a new mbf script or custom plugin scaffold' \
         '  mbf list                                    List available core libraries and plugins' \
         '  mbf plugin <list|add|update|remove|run>     Manage local or Git plugin & library packages' \
-        '  mbf doctor <script_or_ext.sh>               Diagnose & validate script, extensions & templates' \
+        '  mbf doctor <script_or_plugin.sh>            Diagnose & validate script, plugins & templates' \
         '  mbf export <script.sh> [-o <out>] [--bundle-dir <dir>] [--full-module]' \
         '                                              Export standalone script or full app bundle directory' \
         '  mbf remote [--self-remove] <user@host> <script.sh> [-- ...]' \
@@ -198,7 +198,7 @@ function _mbf_cli_complete() {
             ;;
         new)
             if [[ "$cur" == -* ]]; then
-                compgen -W "--ext" -- "$cur"
+                compgen -W "--plugin" -- "$cur"
             else
                 compgen -f -- "$cur"
             fi
@@ -278,13 +278,13 @@ function _mbf_cli_main() {
             ;;
         new)
             local is_ext=0
-            if [ "${1:-}" == "--ext" ] || [ "${1:-}" == "--plugin" ] || [ "${1:-}" == "--lib" ]; then
+            if [ "${1:-}" == "--plugin" ] || [ "${1:-}" == "--ext" ] || [ "${1:-}" == "--lib" ]; then
                 is_ext=1
                 shift 1
             fi
             local target_file="${1:-}"
             if [ -z "$target_file" ]; then
-                echo "Usage: mbf new [--ext] <script_or_ext.sh>" >&2
+                echo "Usage: mbf new [--plugin] <script_or_plugin.sh>" >&2
                 return 1
             fi
             if [ -e "$target_file" ]; then
@@ -299,7 +299,7 @@ function _mbf_cli_main() {
                 mod_name="$(basename "$target_file" .sh)"
                 mod_upper="${mod_name//[^a-zA-Z0-9_]/_}"
                 mod_upper="${mod_upper^^}"
-                mbf::template::render "script/extension.sh.tpl" "$target_file" \
+                mbf::template::render "script/plugin.sh.tpl" "$target_file" \
                     "MODULE_NAME=${mod_name}" \
                     "MODULE_UPPER=${mod_upper}" || return 1
             else

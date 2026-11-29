@@ -132,12 +132,12 @@ function test_exporter_bundles_builtin_templates_and_keeps_version() {
 source "$(mbf --init)"
 mbf::use template
 printf 'VER=%s\n' "$(mbf::version)"
-mbf::template::render "script/extension.sh.tpl" "$1" "MODULE_NAME=demo" "MODULE_UPPER=DEMO"
+mbf::template::render "script/plugin.sh.tpl" "$1" "MODULE_NAME=demo" "MODULE_UPPER=DEMO"
 EOF
 
     mbf::exporter::run "${proj_dir}/scaffold_ext.sh" --bundle-dir "$bundle_dir"
     assert_file_exists "${bundle_dir}/scaffold_ext.sh"
-    assert_file_exists "${bundle_dir}/templates/script/extension.sh.tpl"
+    assert_file_exists "${bundle_dir}/templates/script/plugin.sh.tpl"
     assert_contains "$(cat "${bundle_dir}/scaffold_ext.sh")" "function mbf::version()"
 
     local out_ext="${work_dir}/demo.sh"

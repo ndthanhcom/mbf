@@ -23,7 +23,7 @@ source "${MBF_HOME:-$HOME/.mbf}/framework.sh"
 | :--- | :--- | :--- |
 | `MBF_HOME` | Auto-detected | Root directory of the `mbf` installation (`~/.mbf`). |
 | `MBF_SCRIPT_DIR` | Caller script directory | Absolute directory of the script that sourced `framework.sh`. |
-| `MBF_EXT_PATH` | *(empty)* | Colon-separated list of custom extension directories searched before `$MBF_HOME`. |
+| `MBF_EXT_PATH` | *(empty)* | Colon-separated list of custom library/plugin directories searched before `$MBF_HOME`. |
 | `MBF_RUNTIME_DIR` | `${XDG_RUNTIME_DIR}/mbf` or `/tmp/mbf-$UID` | Per-user `0700` runtime directory for default log, lock, state, and SSH ControlMaster sockets. |
 | `MBF_DRYRUN` | `0` | Set to `1` to simulate commands and file edits without modifying the system. |
 | `MBF_SUDO` | `0` | Set to `1` before calling `mbf::init` to pre-authenticate `sudo -v`. |
@@ -34,13 +34,13 @@ source "${MBF_HOME:-$HOME/.mbf}/framework.sh"
 ## Function Reference & Examples
 
 ### 1. `mbf::use <module...>`
-Loads one or more core libraries, plugins, or custom extensions. Automatically resolves transitive `# mbf:requires` dependencies and skips modules that are already loaded.
+Loads one or more core libraries or plugins (built-in or custom). Automatically resolves transitive `# mbf:requires` dependencies and skips modules that are already loaded.
 
 ```bash
 # Load built-in libraries and plugins
 mbf::use log args exec config notify
 
-# Load a custom extension from ./plugins/magento.sh or MBF_EXT_PATH
+# Load a custom plugin from ./plugins/magento.sh or MBF_EXT_PATH
 mbf::use magento
 ```
 

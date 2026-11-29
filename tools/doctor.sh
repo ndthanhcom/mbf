@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # mbf build tool: doctor
-# Diagnostics & compliance validator for mbf scripts and custom extensions
+# Diagnostics & compliance validator for mbf scripts and custom libraries/plugins
 # ==============================================================================
 
-# Validate an mbf script or custom extension file for compliance and export readiness
-# Usage: mbf::doctor::run <script_or_extension.sh>
+# Validate an mbf script or custom library/plugin file for compliance and export readiness
+# Usage: mbf::doctor::run <script_or_plugin.sh>
 function mbf::doctor::run() {
     local target="$1"
     if [ -z "$target" ] || [ ! -f "$target" ]; then
@@ -22,7 +22,7 @@ function mbf::doctor::run() {
 
     printf '=== MBF Doctor Diagnostics: %s ===\n' "$target"
 
-    # 1. Check if file is a custom extension (`# @mbf-module:`)
+    # 1. Check if file is a custom library/plugin (`# @mbf-module:`)
     local mod_tag api_tag
     mod_tag="$(grep -m1 '^# @mbf-module:' "$target" 2>/dev/null | sed 's/^# @mbf-module:[[:space:]]*//' | tr -d '\r')"
     api_tag="$(grep -m1 '^# @mbf-api:' "$target" 2>/dev/null | sed 's/^# @mbf-api:[[:space:]]*//' | tr -d '\r')"
@@ -83,7 +83,7 @@ function mbf::doctor::run() {
                         source "$target" && "mbf::${mod_tag}::cli" --helper 2>/dev/null
                     )" || true
                     if [ -n "$helper_out" ]; then
-                        printf '[OK]   CLI extension: mbf::%s::cli --helper\n' "$mod_tag"
+                        printf '[OK]   CLI plugin: mbf::%s::cli --helper\n' "$mod_tag"
                     else
                         mbf::log::error "mbf::${mod_tag}::cli --helper returned empty output (must print available CLI commands)"
                         errors=$((errors + 1))

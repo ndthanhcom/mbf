@@ -2,7 +2,7 @@
 # ==============================================================================
 # mbf build tool: exporter
 # Fast single-pass POSIX awk tree-shaking bundler for standalone scripts & bundles
-# Supports custom extensions (MBF_EXT_PATH) and template bundling (`templates/`)
+# Supports custom libraries/plugins (MBF_EXT_PATH) and template bundling (`templates/`)
 #
 # Tree-Shaker Constraints (enforced by `mbf doctor`):
 #   1. Module functions must be declared with `function name() {`.
@@ -12,7 +12,7 @@
 #      cannot be statically traced — pass `--full-module` to retain all functions.
 # ==============================================================================
 
-# Resolve module, plugin, or custom extension name to its file path
+# Resolve library or plugin name to its file path
 # Delegates to `_mbf_resolve_path` from `framework.sh` so resolution logic lives in one place.
 function _mbf_export_find_module() {
     local raw="$1"

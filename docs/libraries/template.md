@@ -12,7 +12,7 @@ When you pass `"app/service.conf.tpl"` to `mbf::template::render`:
    - Colon-separated directories in `MBF_TEMPLATE_PATH`
    - `<caller_script_dir>/templates/<name>[.tpl]` *(lets your project store its own templates or override built-in templates without modifying `$MBF_HOME`)*
 3. **Built-in MBF Templates**:
-   - `$MBF_HOME/lib/templates/<name>[.tpl]` (`script/script.sh.tpl`, `script/extension.sh.tpl`)
+   - `$MBF_HOME/lib/templates/<name>[.tpl]` (`script/script.sh.tpl`, `script/plugin.sh.tpl`)
 
 ---
 
@@ -78,7 +78,7 @@ mbf::template::render_stdout "app/service.conf.tpl" \
 Prints the resolved file path for `<name_or_path>`, or returns `1` if not found.
 
 ```bash
-tpl_path="$(mbf::template::resolve "script/extension.sh.tpl")"
+tpl_path="$(mbf::template::resolve "script/plugin.sh.tpl")"
 echo "Using template: ${tpl_path}"
 ```
 

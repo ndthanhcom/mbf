@@ -77,8 +77,8 @@ function test_cli_new_doctor_and_export_e2e() {
     bash "$mbf_bin" new "$new_script" >/dev/null 2>&1 || rc=$?
     assert_eq "1" "$rc"
 
-    # Scaffold custom extension and validate with `mbf doctor`
-    bash "$mbf_bin" new --ext "$new_ext" >/dev/null
+    # Scaffold custom plugin and validate with `mbf doctor`
+    bash "$mbf_bin" new --plugin "$new_ext" >/dev/null
     assert_file_exists "$new_ext"
     local doc_out
     doc_out="$(bash "$mbf_bin" doctor "$new_ext")"
@@ -120,7 +120,7 @@ function test_cli_plugin_manager_and_api_version_check() {
     ext_src="${work_dir}/mycache.sh"
     bad_api_ext="${work_dir}/future_plugin.sh"
 
-    bash "$mbf_bin" new --ext "$ext_src" >/dev/null
+    bash "$mbf_bin" new --plugin "$ext_src" >/dev/null
     assert_contains "$(cat "$ext_src")" "# @mbf-api: 1"
 
     export MBF_USER_DATA_DIR="${work_dir}/mbf_data"

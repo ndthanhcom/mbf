@@ -54,7 +54,7 @@ function test_mbf_cli_list_ranks_new_ext_doctor_and_unknown_cmd() {
     local new_script="${mock_dir}/deploy.sh"
     local new_ext="${mock_dir}/jenkins.sh"
     bash "${MBF_HOME}/bin/mbf" new "$new_script" >/dev/null
-    bash "${MBF_HOME}/bin/mbf" new --ext "$new_ext" >/dev/null
+    bash "${MBF_HOME}/bin/mbf" new --plugin "$new_ext" >/dev/null
 
     assert_file_exists "$new_script"
     assert_file_exists "$new_ext"

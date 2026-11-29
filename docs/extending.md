@@ -6,7 +6,7 @@
 
 ## 1. Project & User Directory Resolution
 
-When your project uses custom extensions and templates alongside your scripts:
+When your project uses custom libraries, plugins, and templates alongside your scripts:
 
 ```text
 my-devops-project/
@@ -109,9 +109,9 @@ mbf plugin update my-git-plugin    # Re-syncs local edits from ./my-git-plugin
 
 ---
 
-## 3. Scaffolding & Strict Rules for Export-Compatible Extensions
+## 3. Scaffolding & Strict Rules for Export-Compatible Plugins
 
-Generate a compliant skeleton with `mbf new --ext plugins/magento.sh` and follow these 7 rules so `mbf export` can tree-shake both built-in and 3rd-party modules cleanly:
+Generate a compliant skeleton with `mbf new --plugin plugins/magento.sh` and follow these 7 rules so `mbf export` can tree-shake both built-in and 3rd-party modules cleanly:
 
 1. **Header Metadata**: Include `# @mbf-module: <name>` and `# @mbf-api: 1` at the top of the file.
 2. **Declarative Dependencies**: Declare module dependencies using `# mbf:requires log exec` so `mbf::use` and `mbf export` resolve them in topological order (across both built-in and 3rd-party libraries/plugins).
@@ -121,7 +121,7 @@ Generate a compliant skeleton with `mbf new --ext plugins/magento.sh` and follow
 6. **Return Codes, Not `exit`**: Return `0` or `1` inside library/plugin functions so callers can handle errors cleanly.
 7. **Dry-Run & Strict-Mode Safety**: Route mutating commands through `mbf::exec::run` (or check `mbf::is_dryrun`) and ensure compatibility with `mbf::strict` (`set -Eeuo pipefail`).
 
-Validate any script or extension before exporting:
+Validate any script or plugin before exporting:
 ```bash
 mbf doctor plugins/git.sh          # Verifies @mbf-api, requires, naming & mbf::git::cli --helper
 mbf export my_job.sh -o dist/job.sh

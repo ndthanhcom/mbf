@@ -6,7 +6,7 @@
 # Tracks installed packages in `${MBF_USER_DATA_DIR}/.installed_plugins`, supports
 # both `README.md` manifest tables (`libs`, `plugins`, `templates`, `scripts`) and
 # zero-manifest local directories, enforces MBF semver compatibility (`mbf-compat`),
-# and automatically detects & reports CLI extensions (`mbf::<mod>::cli --helper`).
+# and automatically detects & reports CLI plugins (`mbf::<mod>::cli --helper`).
 # ==============================================================================
 
 function _mbf_plugin_data_dir() {

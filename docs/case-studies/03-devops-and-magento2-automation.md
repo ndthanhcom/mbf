@@ -8,7 +8,7 @@ Managing a Magento 2 and CI/CD infrastructure often leads to a dozen separate Ba
 ## MBF Architecture & Solution
 
 Instead of maintaining isolated scripts with duplicated boilerplate, structure your repository into:
-1. **Reusable Custom Extensions (`plugins/magento.sh` & `plugins/devops.sh`)**: Created with `mbf new --ext` and validated with `mbf doctor`.
+1. **Reusable Custom Plugins (`plugins/magento.sh` & `plugins/devops.sh`)**: Created with `mbf new --plugin` and validated with `mbf doctor`.
 2. **Custom Project Templates (`templates/magento/`)**: `.env` and MFTF configuration templates rendered via `mbf::template::render`.
 3. **AI-Assisted Failure Diagnosis (`plugins/ai.sh`)**: Automatically pipes failed Jenkins console outputs, `deployer.php` logs, or server audits into `claude`, `agy`, or `codex` via `mbf::ai::analyze`.
 
@@ -29,7 +29,7 @@ magento-ops/
 
 ---
 
-## 1. Custom Extension: `plugins/magento.sh`
+## 1. Custom Plugin: `plugins/magento.sh`
 
 ```bash
 #!/usr/bin/env bash
@@ -37,7 +37,7 @@ magento-ops/
 # @mbf-api: 1
 # mbf:requires log exec config template net
 # ==============================================================================
-# Custom mbf Extension: magento
+# Custom mbf Plugin: magento
 # Magento 2 Docker Setup, Zero-Downtime Deployment, and MFTF Configuration
 # ==============================================================================
 
@@ -78,7 +78,7 @@ function mbf::magento::configure_mftf() {
 
 ---
 
-## 2. Custom Extension: `plugins/devops.sh` (Deployer.php, Jenkins & Varnish)
+## 2. Custom Plugin: `plugins/devops.sh` (Deployer.php, Jenkins & Varnish)
 
 ```bash
 #!/usr/bin/env bash
@@ -86,7 +86,7 @@ function mbf::magento::configure_mftf() {
 # @mbf-api: 1
 # mbf:requires log exec net json ai
 # ==============================================================================
-# Custom mbf Extension: devops
+# Custom mbf Plugin: devops
 # Deployer.php CI/CD, Jenkins Build Runner, and Sitemap Varnish Cache Warmer
 # ==============================================================================
 
@@ -194,7 +194,7 @@ main "$@"
 
 ### Validating & Exporting Your Custom Scripts
 ```bash
-# 1. Verify extensions and templates pass all MBF compliance rules
+# 1. Verify plugins and templates pass all MBF compliance rules
 mbf doctor plugins/magento.sh
 mbf doctor plugins/devops.sh
 
