@@ -63,19 +63,33 @@ function _mbf_ssh_exec() {
         return $?
     fi
 
-    # Zero-dependency fallback: OpenSSH SSH_ASKPASS helper (0700 temp file, auto-deleted)
+    # Zero-dependency fallback: OpenSSH SSH_ASKPASS helper (0700 temp file, one-shot, auto-deleted)
     local askpass
     mbf::exec::tmpfile askpass || return 1
     chmod 700 "$askpass"
     cat <<'EOF' > "$askpass"
 #!/usr/bin/env bash
+prompt="${1:-}"
+case "${prompt,,}" in
+    *yes/no*|*fingerprint*|*"continue connecting"*)
+        printf 'no\n'
+        exit 1
+        ;;
+esac
+if [ -f "${0}.used" ]; then
+    exit 1
+fi
+: > "${0}.used"
 printf '%s\n' "${MBF_SSH_PASSWORD:-}"
 EOF
+    local status=0
     MBF_SSH_PASSWORD="$MBF_SSH_PASSWORD" \
         SSH_ASKPASS="$askpass" \
         SSH_ASKPASS_REQUIRE="force" \
         DISPLAY="${DISPLAY:-:0}" \
-        "$@"
+        "$@" || status=$?
+    rm -f "$askpass" "${askpass}.used" 2>/dev/null || true
+    return "$status"
 }
 
 # Compute a short, collision-resistant ControlPath socket for `<host>` (Unix sockets limit ~104 chars)
@@ -110,8 +124,14 @@ function _mbf_ssh_build_opts() {
     _MBF_SSH_ARGS=(-o "ConnectTimeout=${MBF_SSH_TIMEOUT:-10}")
     if [ -z "${MBF_SSH_PASSWORD:-}" ]; then
         _MBF_SSH_ARGS+=(-o BatchMode=yes)
-    elif declare -F mbf::log::redact >/dev/null 2>&1; then
-        mbf::log::redact "$MBF_SSH_PASSWORD"
+    else
+        _MBF_SSH_ARGS+=(-o NumberOfPasswordPrompts=1)
+        if [[ "${MBF_SSH_OPTS:-}" != *"StrictHostKeyChecking"* ]]; then
+            _MBF_SSH_ARGS+=(-o StrictHostKeyChecking=accept-new)
+        fi
+        if declare -F mbf::log::redact >/dev/null 2>&1; then
+            mbf::log::redact "$MBF_SSH_PASSWORD"
+        fi
     fi
     [ -n "${MBF_SSH_PORT:-}" ] && _MBF_SSH_ARGS+=("$port_flag" "$MBF_SSH_PORT")
     [ -n "${MBF_SSH_KEY:-}" ] && _MBF_SSH_ARGS+=(-i "$MBF_SSH_KEY")

@@ -189,6 +189,29 @@ EOF
     assert_called_with "sshpass" "-e ssh"
     assert_not_called_with "sshpass" "MySuperSecretSshPass99!"
     assert_not_called_with "ssh" "BatchMode=yes"
+    assert_called_with "ssh" "NumberOfPasswordPrompts=1"
+    assert_called_with "ssh" "StrictHostKeyChecking=accept-new"
+
+    # 3b. SSH_ASKPASS fallback (without sshpass): one-shot password + rejects host-key yes/no loops
+    rm -f "${MBF_MOCK_BIN}/sshpass"
+    cat <<'EOF' > "${MBF_MOCK_BIN}/ssh"
+#!/usr/bin/env bash
+[ -n "${SSH_ASKPASS:-}" ] || exit 91
+hk_rc=0
+hk_out="$("$SSH_ASKPASS" "Are you sure you want to continue connecting (yes/no/[fingerprint])?")" || hk_rc=$?
+[ "$hk_rc" -ne 0 ] && [ "$hk_out" == "no" ] || exit 92
+p1="$("$SSH_ASKPASS" "ops@web-01.internal's password:")" || exit 93
+[ "$p1" == "MySuperSecretSshPass99!" ] || exit 94
+p2_rc=0
+"$SSH_ASKPASS" "ops@web-01.internal's password:" >/dev/null 2>&1 || p2_rc=$?
+[ "$p2_rc" -ne 0 ] || exit 95
+echo "ASKPASS_ONESHOT_OK"
+EOF
+    chmod +x "${MBF_MOCK_BIN}/ssh"
+    local ask_out
+    ask_out="$(PATH="${MBF_MOCK_BIN}:/usr/bin:/bin" mbf::ssh::run "web-01.internal" echo ok)"
+    assert_eq "ASKPASS_ONESHOT_OK" "$ask_out"
+    mock_cmd "ssh" 0 "PASS_AUTH_OK"
 
     # Verify MBF_SSH_PASSWORD is auto-registered with mbf::log::redact in current shell
     mbf::ssh::check "web-01.internal" >/dev/null 2>&1
