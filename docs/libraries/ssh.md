@@ -38,6 +38,8 @@ mbf::ssh::check "web-01.example.com" || mbf::die "Cannot reach web-01"
 
 ### `mbf::ssh::prompt [--verify]`
 Interactively prompts (on `stderr`) only for missing SSH settings (`MBF_SSH_HOST`, `MBF_SSH_USER`, `MBF_SSH_PORT`, `MBF_SSH_KEY`, or hidden `MBF_SSH_PASSWORD` with automatic `mbf::log::redact` if no key is provided).
+- If `~/.ssh/id_ed25519` exists, pressing Enter selects it; type `none` (or `-`) to skip key auth and enter a password instead.
+- If `MBF_SSH_HOST` is pre-populated as `user@host`, both host and username are extracted automatically without re-prompting.
 - **CI / non-TTY safe**: fails fast if `CI=1` or `[ ! -t 0 ]` and `MBF_SSH_HOST` is unset.
 - Pass `--verify` to immediately run `mbf::ssh::check` after collecting credentials.
 
@@ -90,10 +92,11 @@ mbf::ssh::exec_script "deploy@web-01.example.com" "./scripts/healthcheck.sh" --p
 mbf::ssh::exec_script --self-remove "deploy@web-01.example.com" "./scripts/bootstrap.sh"
 ```
 
-Also available directly from the CLI:
+Also available directly from the CLI (in interactive terminals, omitting `[user@host]` or failing the initial SSH check automatically triggers `mbf::ssh::prompt --verify`; in CI / non-TTY shells, `mbf remote` stays strictly fail-fast):
 ```bash
 mbf remote deploy@web-01.example.com ./scripts/healthcheck.sh -- --port 8080
 mbf remote --self-remove deploy@web-01.example.com ./scripts/bootstrap.sh
+mbf remote ./scripts/healthcheck.sh   # uses MBF_SSH_HOST or prompts interactively
 ```
 
 ### `mbf::ssh::upload <user@host> <local_path> <remote_path>`

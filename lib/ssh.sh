@@ -163,6 +163,11 @@ function mbf::ssh::check() {
     return 0
 }
 
+# Return 0 when interactive SSH prompting is allowed (TTY stdin and not in CI)
+function _mbf_ssh_is_tty() {
+    [ -z "${CI:-}" ] && { [ -t 0 ] || [ "${MBF_SSH_FORCE_PROMPT:-0}" == "1" ]; }
+}
+
 # Interactively prompt for missing SSH connection settings (host, user, port, key, or password).
 # Only prompts for unset fields; fails fast in non-interactive/CI shells if `MBF_SSH_HOST` is missing.
 # Pass `--verify` to immediately run `mbf::ssh::check` after collecting credentials.
@@ -171,13 +176,21 @@ function mbf::ssh::prompt() {
     local verify=0
     [ "${1:-}" == "--verify" ] && verify=1
 
-    if [ -n "${CI:-}" ] || [ ! -t 0 ]; then
+    if ! _mbf_ssh_is_tty; then
         if [ -z "${MBF_SSH_HOST:-}" ]; then
             mbf::log::error "mbf::ssh::prompt: non-interactive shell and MBF_SSH_HOST is not set"
             return 1
         fi
-        [ "$verify" -eq 1 ] && mbf::ssh::check "$MBF_SSH_HOST"
-        return $?
+        if [ "$verify" -eq 1 ]; then
+            mbf::ssh::check "$MBF_SSH_HOST"
+            return $?
+        fi
+        return 0
+    fi
+
+    if [ -n "${MBF_SSH_HOST:-}" ] && [[ "$MBF_SSH_HOST" == *"@"* ]]; then
+        MBF_SSH_USER="${MBF_SSH_USER:-${MBF_SSH_HOST%%@*}}"
+        MBF_SSH_HOST="${MBF_SSH_HOST#*@}"
     fi
 
     local input=""
@@ -210,12 +223,14 @@ function mbf::ssh::prompt() {
         local def_key=""
         [ -f "${HOME:-}/.ssh/id_ed25519" ] && def_key="${HOME}/.ssh/id_ed25519"
         if [ -n "$def_key" ]; then
-            printf 'SSH Key path (blank for password auth) [%s]: ' "$def_key" >&2
+            printf "SSH Key path (enter 'none' for password auth) [%s]: " "$def_key" >&2
         else
             printf 'SSH Key path (leave blank for password auth): ' >&2
         fi
         IFS= read -r input || true
-        if [ -n "$input" ]; then
+        if [ "${input,,}" == "none" ] || [ "$input" == "-" ]; then
+            MBF_SSH_KEY=""
+        elif [ -n "$input" ]; then
             MBF_SSH_KEY="$input"
         elif [ -n "$def_key" ]; then
             MBF_SSH_KEY="$def_key"

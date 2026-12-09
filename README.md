@@ -180,7 +180,7 @@ Core Commands:
   mbf doctor <script_or_plugin.sh>            Diagnose & validate script, plugins & templates
   mbf export <script.sh> [-o <out>] [--bundle-dir <dir>] [--full-module]
                                               Export standalone script or full app bundle directory
-  mbf remote [--self-remove] <user@host> <script.sh> [-- ...]
+  mbf remote [--self-remove] [user@host] <script.sh> [-- ...]
                                               Export & run a local script agentlessly over SSH
   mbf version [check|update|change|list]      Show version, check updates, update, or change tag
   mbf test [filter]                           Run the mbf automated test suite

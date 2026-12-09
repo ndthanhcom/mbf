@@ -110,6 +110,49 @@ EOF
     remote_sr_out="$(bash "$mbf_bin" remote --self-remove deploy@mock-host "$new_script" -- --dry-run 2>&1)"
     assert_contains "$remote_sr_out" "Starting"
     assert_called_with "ssh" "mbf.remote.XXXXXX"
+
+    # Test `mbf remote <script.sh>` omits host and uses MBF_SSH_HOST in non-interactive mode
+    : > "$MBF_MOCK_LOG"
+    local remote_env_out
+    remote_env_out="$(MBF_SSH_HOST="envuser@env-host" bash "$mbf_bin" remote "$new_script" -- --dry-run 2>&1)"
+    assert_contains "$remote_env_out" "Starting"
+    assert_called_with "ssh" "envuser@env-host bash -s -- --dry-run"
+
+    # Test `mbf remote` Option A interactive fallback: initial check fails -> auto-prompts -> runs script
+    local fake_ssh_home
+    mbf::exec::tmpdir fake_ssh_home
+    cat <<EOF > "${MBF_MOCK_BIN}/ssh"
+#!/usr/bin/env bash
+printf 'ssh %s\n' "\$*" >> "${MBF_MOCK_LOG}"
+if [ -z "\${MBF_SSH_PASSWORD:-}" ] && [ -z "\${SSHPASS:-}" ]; then
+    echo "Permission denied (publickey,password)." >&2
+    exit 255
+fi
+last="\${!#}"
+env -i PATH="\$PATH" HOME="\${HOME:-/tmp}" bash -c "\$last"
+EOF
+    chmod +x "${MBF_MOCK_BIN}/ssh"
+    cat <<EOF > "${MBF_MOCK_BIN}/sshpass"
+#!/usr/bin/env bash
+printf 'sshpass %s\n' "\$*" >> "${MBF_MOCK_LOG}"
+[ "\$1" == "-e" ] && shift
+"\$@"
+EOF
+    chmod +x "${MBF_MOCK_BIN}/sshpass"
+
+    : > "$MBF_MOCK_LOG"
+    local remote_prompt_out
+    remote_prompt_out="$(HOME="$fake_ssh_home" CI="" MBF_SSH_FORCE_PROMPT=1 bash "$mbf_bin" remote 10.0.0.9 "$new_script" -- --dry-run 2>&1 <<'EOF'
+ops
+2222
+
+PromptSecret99!
+EOF
+)"
+    assert_contains "$remote_prompt_out" "prompting for SSH details"
+    assert_contains "$remote_prompt_out" "Starting"
+    assert_called_with "sshpass" "-e ssh"
+    assert_called_with "ssh" "-p 2222 ops@10.0.0.9 bash -s -- --dry-run"
 }
 
 function test_cli_plugin_manager_and_api_version_check() {

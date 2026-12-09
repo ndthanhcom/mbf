@@ -204,10 +204,29 @@ EOF
     assert_eq "1" "$pr_rc" "mbf::ssh::prompt must fail fast in CI when MBF_SSH_HOST is empty"
 
     export MBF_SSH_HOST="web-01.internal"
+    CI=1 mbf::ssh::prompt >/dev/null 2>&1
     CI=1 mbf::ssh::prompt --verify >/dev/null 2>&1
     assert_called_with "ssh" "ops@web-01.internal true"
 
-    unset MBF_SSH_USER MBF_SSH_HOST
+    # 5. Interactive prompt: pre-filled user@host normalization + 'none' bypasses existing id_ed25519 for password auth
+    local fake_home
+    mbf::exec::tmpdir fake_home
+    mkdir -p "${fake_home}/.ssh"
+    touch "${fake_home}/.ssh/id_ed25519"
+    unset MBF_SSH_USER MBF_SSH_PORT MBF_SSH_KEY MBF_SSH_PASSWORD
+    export MBF_SSH_HOST="deploy@10.0.0.5"
+    HOME="$fake_home" CI="" MBF_SSH_FORCE_PROMPT=1 mbf::ssh::prompt 2>/dev/null <<'EOF'
+2222
+none
+InteractivePass42!
+EOF
+    assert_eq "10.0.0.5" "$MBF_SSH_HOST"
+    assert_eq "deploy" "$MBF_SSH_USER"
+    assert_eq "2222" "$MBF_SSH_PORT"
+    assert_eq "" "$MBF_SSH_KEY"
+    assert_eq "InteractivePass42!" "$MBF_SSH_PASSWORD"
+
+    unset MBF_SSH_USER MBF_SSH_HOST MBF_SSH_PORT MBF_SSH_KEY MBF_SSH_PASSWORD
 }
 
 run_test_suite "SSH Remote Execution & Agentless Script Runner (lib/ssh.sh)"

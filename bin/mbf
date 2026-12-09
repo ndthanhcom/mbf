@@ -108,7 +108,7 @@ function mbf_cli_help() {
         '  mbf doctor <script_or_plugin.sh>            Diagnose & validate script, plugins & templates' \
         '  mbf export <script.sh> [-o <out>] [--bundle-dir <dir>] [--full-module]' \
         '                                              Export standalone script or full app bundle directory' \
-        '  mbf remote [--self-remove] <user@host> <script.sh> [-- ...]' \
+        '  mbf remote [--self-remove] [user@host] <script.sh> [-- ...]' \
         '                                              Export & run a local script agentlessly over SSH' \
         '  mbf version [check|update|change|list]      Show version, check updates, update, or change tag' \
         '  mbf test [filter]                           Run the mbf automated test suite'
@@ -362,16 +362,48 @@ function _mbf_cli_main() {
                 r_flags+=(--self-remove)
                 shift 1
             fi
-            local r_host="${1:-}" r_script="${2:-}"
-            shift 2 2>/dev/null || true
+            local r_host="" r_script=""
+            if [ $# -ge 1 ] && [ -f "${1:-}" ] && { [ $# -eq 1 ] || [ "${2:-}" == "--" ]; }; then
+                r_script="$1"
+                shift 1
+            else
+                r_host="${1:-}"
+                r_script="${2:-}"
+                shift 2 2>/dev/null || true
+            fi
             [ "${1:-}" == "--" ] && shift 1
-            if [ -z "$r_host" ] || [ -z "$r_script" ]; then
-                echo "Usage: mbf remote [--self-remove] <user@host> <script.sh> [-- args...]" >&2
+            if [ -z "$r_script" ]; then
+                echo "Usage: mbf remote [--self-remove] [user@host] <script.sh> [-- args...]" >&2
+                return 1
+            fi
+            if [ ! -f "$r_script" ]; then
+                echo "Error: local script not found: $r_script" >&2
                 return 1
             fi
             # shellcheck disable=SC1091
             source "${MBF_HOME}/framework.sh"
             mbf::use ssh
+            local r_prompted=0
+            if [ -z "$r_host" ]; then
+                if [ -n "${MBF_SSH_HOST:-}" ]; then
+                    r_host="$MBF_SSH_HOST"
+                elif _mbf_ssh_is_tty; then
+                    mbf::ssh::prompt --verify || return 1
+                    r_host="$MBF_SSH_HOST"
+                    r_prompted=1
+                else
+                    echo "Usage: mbf remote [--self-remove] [user@host] <script.sh> [-- args...]" >&2
+                    return 1
+                fi
+            fi
+            if [ "$r_prompted" -eq 0 ] && ! mbf::is_dryrun && _mbf_ssh_is_tty && [ -z "${MBF_SSH_PASSWORD:-}" ]; then
+                if ! mbf::ssh::check "$r_host" >/dev/null 2>&1; then
+                    mbf::log::warn "[ssh:${r_host}] Connection check failed; prompting for SSH details..."
+                    MBF_SSH_HOST="$r_host"
+                    mbf::ssh::prompt --verify || return 1
+                    r_host="$MBF_SSH_HOST"
+                fi
+            fi
             mbf::ssh::exec_script ${r_flags[@]+"${r_flags[@]}"} "$r_host" "$r_script" "$@"
             ;;
         version)
