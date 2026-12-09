@@ -209,7 +209,13 @@ echo "ASKPASS_ONESHOT_OK"
 EOF
     chmod +x "${MBF_MOCK_BIN}/ssh"
     local ask_out
-    ask_out="$(PATH="${MBF_MOCK_BIN}:/usr/bin:/bin" mbf::ssh::run "web-01.internal" echo ok)"
+    ask_out="$(
+        function command() {
+            [ "${1:-}" == "-v" ] && [ "${2:-}" == "sshpass" ] && return 1
+            builtin command "$@"
+        }
+        mbf::ssh::run "web-01.internal" echo ok
+    )"
     assert_eq "ASKPASS_ONESHOT_OK" "$ask_out"
     mock_cmd "ssh" 0 "PASS_AUTH_OK"
 
