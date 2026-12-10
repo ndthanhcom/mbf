@@ -123,7 +123,7 @@ function _mbf_ssh_build_opts() {
 
     _MBF_SSH_ARGS=(-o "ConnectTimeout=${MBF_SSH_TIMEOUT:-10}")
     if [ -z "${MBF_SSH_PASSWORD:-}" ]; then
-        _MBF_SSH_ARGS+=(-o BatchMode=yes)
+        [ "$mode" != "interactive" ] && _MBF_SSH_ARGS+=(-o BatchMode=yes)
     else
         _MBF_SSH_ARGS+=(-o NumberOfPasswordPrompts=1)
         if [[ "${MBF_SSH_OPTS:-}" != *"StrictHostKeyChecking"* ]]; then
@@ -186,6 +186,24 @@ function mbf::ssh::check() {
 # Return 0 when interactive SSH prompting is allowed (TTY stdin and not in CI)
 function _mbf_ssh_is_tty() {
     [ -z "${CI:-}" ] && { [ -t 0 ] || [ "${MBF_SSH_FORCE_PROMPT:-0}" == "1" ]; }
+}
+
+# Interactive CLI helper: verify SSH connectivity for `<host>`, and if it fails
+# in an interactive TTY (when `MBF_SSH_PASSWORD` is unset), pre-fill `MBF_SSH_HOST`
+# and prompt for missing SSH credentials via `mbf::ssh::prompt --verify`.
+function _mbf_ssh_ensure_interactive() {
+    local host="${1:-}"
+    [ -n "$host" ] || return 1
+    mbf::is_dryrun && return 0
+    _mbf_ssh_is_tty || return 0
+    [ -z "${MBF_SSH_PASSWORD:-}" ] || return 0
+
+    if ! mbf::ssh::check "$host" >/dev/null 2>&1; then
+        mbf::log::warn "[ssh:${host}] Connection check failed; prompting for SSH details..."
+        MBF_SSH_HOST="$host"
+        mbf::ssh::prompt --verify || return 1
+    fi
+    return 0
 }
 
 # Interactively prompt for missing SSH connection settings (host, user, port, key, or password).

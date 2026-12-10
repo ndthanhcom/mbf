@@ -613,8 +613,56 @@ export MBF_RELEASE_PATH="$target_path"
     mbf::ssh::run_bash "$host" "$remote_runner" "$target_path" "$cmd_or_script" "$@"
 }
 
+# Open an interactive SSH login shell on `<host>` (optionally entering `<deploy_path>/current`).
+# Inherits active `MBF_SSH_*` credentials and reuses any open `ControlMaster` session
+# (e.g. when run after `mbf deploy` or `mbf::ssh::open`).
+# Usage: mbf::deploy::login [user@host] [deploy_path]
+function mbf::deploy::login() {
+    local raw_host="${1:-}"
+    local deploy_path="${2:-}"
+    local host="" prompted=0
+
+    if [ -z "$raw_host" ] && [ -z "${MBF_SSH_HOST:-}" ] && _mbf_ssh_is_tty; then
+        mbf::ssh::prompt --verify || return 1
+        prompted=1
+    fi
+    if ! host="$(_mbf_ssh_target "$raw_host")"; then
+        mbf::log::error "mbf::deploy::login: host is required (pass <user@host> or set MBF_SSH_HOST)"
+        return 1
+    fi
+
+    if mbf::is_dryrun; then
+        mbf::log::info "[DRYRUN] [deploy:${host}] Would open interactive SSH shell${deploy_path:+ in ${deploy_path}}"
+        return 0
+    fi
+
+    if [ "$prompted" -eq 0 ]; then
+        _mbf_ssh_ensure_interactive "$host" || return 1
+        host="$(_mbf_ssh_target "$raw_host")"
+    fi
+
+    local -a _MBF_SSH_ARGS=()
+    _mbf_ssh_build_opts "$host" "interactive"
+
+    local conn_note="" mux_path
+    mux_path="$(_mbf_ssh_mux_path "$host")"
+    [ -n "${MBF_SSH_PORT:-}" ] && conn_note=" (port ${MBF_SSH_PORT})"
+    [ -S "$mux_path" ] && conn_note="${conn_note} (reusing active SSH session)"
+
+    if [ -n "$deploy_path" ]; then
+        mbf::log::info "[deploy:${host}] Opening interactive SSH shell${conn_note} in ${deploy_path}..."
+        local q_path
+        printf -v q_path '%q' "${deploy_path%/}"
+        local remote_cmd="_mbf_dp=${q_path}; [ -d \"\${_mbf_dp}/current\" ] && _mbf_dp=\"\${_mbf_dp}/current\"; cd \"\$_mbf_dp\" 2>/dev/null || cd ${q_path} 2>/dev/null || true; exec \"\${SHELL:-/bin/bash}\" -l"
+        _mbf_ssh_exec ssh -t "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd"
+    else
+        mbf::log::info "[deploy:${host}] Opening interactive SSH shell${conn_note}..."
+        _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host"
+    fi
+}
+
 # CLI entrypoint for `mbf deploy` (invoked dynamically by `bin/mbf`; `--helper` prints essential CLI commands)
-# Usage: mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases] [args...]
+# Usage: mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases | login] [args...]
 function mbf::deploy::cli() {
     local sub="${1:-}"
     shift 1 2>/dev/null || true
@@ -625,7 +673,8 @@ function mbf::deploy::cli() {
                 'mbf deploy <script.sh> [args...]' "Execute a local MBF deployment script" \
                 'mbf deploy run <host> <path> <cmd|file.sh>' "Run a script or command in remote release over SSH" \
                 'mbf deploy rollback <host> <path> [id]' "Roll back current symlink to previous or target release" \
-                'mbf deploy releases <host> <path>' "List deployed releases and active current target"
+                'mbf deploy releases <host> <path>' "List deployed releases and active current target" \
+                'mbf deploy login [user@host] [path]' "Open an interactive SSH shell (optionally in path)"
             ;;
         --complete)
             local cword="${1:-2}"
@@ -634,9 +683,9 @@ function mbf::deploy::cli() {
             local cur="${words[$cword]:-}"
             local action="${words[2]:-}"
             if [ "$cword" -eq 2 ]; then
-                compgen -W "run rollback releases" -- "$cur"
+                compgen -W "run rollback releases login" -- "$cur"
                 compgen -f -X '!*.sh' -- "$cur"
-            elif [ "$cword" -eq 3 ] && [[ "$action" =~ ^(run|rollback|releases)$ ]]; then
+            elif [ "$cword" -eq 3 ] && [[ "$action" =~ ^(run|rollback|releases|login)$ ]]; then
                 if [ -r "${HOME:-}/.ssh/config" ]; then
                     local hosts
                     hosts="$(awk '/^[[:space:]]*Host[[:space:]]+/ {for(i=2;i<=NF;i++) if($i !~ /[*?]/) print $i}' "${HOME}/.ssh/config" 2>/dev/null)"
@@ -646,9 +695,19 @@ function mbf::deploy::cli() {
                 compgen -f -X '!*.sh' -- "$cur"
             fi
             ;;
-        run)      mbf::deploy::run "$@" ;;
-        rollback) mbf::deploy::rollback "$@" ;;
-        releases) mbf::deploy::releases "$@" ;;
+        run)
+            [ -n "${1:-}" ] && { _mbf_ssh_ensure_interactive "$1" || return 1; }
+            mbf::deploy::run "$@"
+            ;;
+        rollback)
+            [ -n "${1:-}" ] && { _mbf_ssh_ensure_interactive "$1" || return 1; }
+            mbf::deploy::rollback "$@"
+            ;;
+        releases)
+            [ -n "${1:-}" ] && { _mbf_ssh_ensure_interactive "$1" || return 1; }
+            mbf::deploy::releases "$@"
+            ;;
+        login)    mbf::deploy::login "$@" ;;
         *)
             if [ -f "$sub" ]; then
                 bash "$sub" "$@"

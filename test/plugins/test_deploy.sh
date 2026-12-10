@@ -189,12 +189,66 @@ function test_deploy_fetch_git_upload_release_and_dryrun() {
     mbf::deploy::upload_release "deploy@web-01" "$build_dir" "/var/www/app/releases/r1" --exclude="tests"
     assert_called_with "rsync" "deploy@web-01:/var/www/app/releases/r1/"
 
+    # Interactive SSH login: bare host, with deploy_path (`-t` + `current`), status message, CLI dispatch, and missing-host error
+    : > "$MBF_MOCK_LOG"
+    local login_out
+    login_out="$(mbf::deploy::login "deploy@web-01" 2>&1)"
+    assert_contains "$login_out" "Opening interactive SSH shell"
+    assert_called_with "ssh" "deploy@web-01"
+    assert_not_called_with "ssh" "BatchMode=yes"
+
+    : > "$MBF_MOCK_LOG"
+    login_out="$(bash "${MBF_HOME}/bin/mbf" deploy login "deploy@web-01" "/var/www/app" 2>&1)"
+    assert_contains "$login_out" "Opening interactive SSH shell in /var/www/app"
+    assert_called_with "ssh" "-t"
+    assert_called_with "ssh" "/var/www/app"
+    assert_called_with "ssh" "exec"
+
+    local login_rc=0
+    CI=1 MBF_SSH_HOST="" mbf::deploy::login >/dev/null 2>&1 || login_rc=$?
+    assert_eq "1" "$login_rc" "mbf::deploy::login must fail in CI when host is missing"
+
+    # Interactive credential prompt fallback when initial SSH check fails
+    local fake_home
+    mbf::exec::tmpdir fake_home
+    cat <<EOF > "${MBF_MOCK_BIN}/ssh"
+#!/usr/bin/env bash
+printf 'ssh %s\n' "\$*" >> "${MBF_MOCK_LOG}"
+if [ -z "\${MBF_SSH_PASSWORD:-}" ] && [ -z "\${SSHPASS:-}" ]; then
+    exit 255
+fi
+exit 0
+EOF
+    chmod +x "${MBF_MOCK_BIN}/ssh"
+    cat <<EOF > "${MBF_MOCK_BIN}/sshpass"
+#!/usr/bin/env bash
+printf 'sshpass %s\n' "\$*" >> "${MBF_MOCK_LOG}"
+[ "\$1" == "-e" ] && shift
+"\$@"
+EOF
+    chmod +x "${MBF_MOCK_BIN}/sshpass"
+    : > "$MBF_MOCK_LOG"
+    login_out="$(HOME="$fake_home" CI="" MBF_SSH_FORCE_PROMPT=1 bash "${MBF_HOME}/bin/mbf" deploy login 10.0.0.8 /var/www/app 2>&1 <<'EOF'
+ops
+2222
+
+DeploySecret99!
+EOF
+)"
+    assert_contains "$login_out" "prompting for SSH details"
+    assert_contains "$login_out" "Opening interactive SSH shell (port 2222) in /var/www/app"
+    assert_called_with "sshpass" "-e ssh"
+    assert_called_with "ssh" "-t -o ConnectTimeout=10"
+    assert_called_with "ssh" "ops@10.0.0.8"
+    mock_cmd "ssh" 0
+
     # Dry-run should not invoke ssh
     : > "$MBF_MOCK_LOG"
     MBF_DRYRUN="1"
     local dry_rel
     dry_rel="$(mbf::deploy::prepare "deploy@web-01" "/var/www/app" "20261119_999999" 2>/dev/null)"
     assert_eq "/var/www/app/releases/20261119_999999" "$dry_rel"
+    mbf::deploy::login   "deploy@web-01" "/var/www/app" >/dev/null
     mbf::deploy::lock    "deploy@web-01" "/var/www/app" >/dev/null
     mbf::deploy::symlink "deploy@web-01" "/var/www/app" "$dry_rel" >/dev/null
     mbf::deploy::cleanup "deploy@web-01" "/var/www/app" 5 >/dev/null

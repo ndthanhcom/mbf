@@ -193,6 +193,7 @@ Plugin Commands (dynamically discovered via mbf::<mod>::cli --helper):
   mbf deploy run <host> <path> <cmd|file.sh>  Run a script or command in remote release over SSH
   mbf deploy rollback <host> <path> [id]      Roll back current symlink to previous or target release
   mbf deploy releases <host> <path>           List deployed releases and active current target
+  mbf deploy login [user@host] [path]         Open an interactive SSH shell (optionally in path)
   mbf notify alert <title> <message>          Broadcast alert to all configured channels
   mbf notify slack <message> [webhook_url]    Send alert message to Slack
   mbf notify telegram <message> [tok] [chat]  Send alert message to Telegram

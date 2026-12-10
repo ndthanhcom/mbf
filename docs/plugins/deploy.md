@@ -81,8 +81,8 @@ Executes a build/migration/hook script or command inside `<release_or_deploy_pat
 - If `<local_script.sh>` exists locally (including scripts using `mbf::use` and 3rd-party plugins), it is automatically tree-shaken via `mbf::exporter::run` and streamed agentlessly over SSH.
 - Otherwise, `<remote_cmd> [args...]` runs directly inside the remote release directory over SSH.
 
-### `mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases] [args...]`
-Dynamic CLI entrypoint and live tab-completion provider for `mbf deploy` (automatically stripped by `mbf export` when unused in standalone scripts):
+### `mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases | login] [args...]`
+Dynamic CLI entrypoint and live tab-completion provider for `mbf deploy` (automatically stripped by `mbf export` when unused in standalone scripts). In interactive terminals, `run`, `rollback`, `releases`, and `login` automatically check SSH connectivity and prompt for missing credentials (`mbf::ssh::prompt --verify`) when needed, while staying strictly fail-fast in CI / non-TTY shells:
 
 ```bash
 # 1. Execute a local deployment script directly from the CLI
@@ -95,7 +95,16 @@ mbf deploy run deploy@web-01.example.com /var/www/shop php artisan config:cache
 # 3. Inspect remote releases or roll back instantly
 mbf deploy releases deploy@web-01.example.com /var/www/shop
 mbf deploy rollback deploy@web-01.example.com /var/www/shop
+
+# 4. Log in right after `mbf deploy` — inherits active MBF_SSH_* credentials & ControlMaster session
+mbf deploy login
+mbf deploy login deploy@web-01.example.com /var/www/shop
 ```
+
+### `mbf::deploy::login [user@host] [deploy_path]`
+Opens an interactive SSH login shell on `[user@host]` (falling back to `MBF_SSH_HOST`, or prompting via `mbf::ssh::prompt` in interactive terminals). Logs what it is connecting to (host, optional port, active session reuse, and target path) before launching `ssh`.
+- **Inherits active deployment credentials**: Run `mbf deploy login` right after `mbf deploy` (or after `mbf::ssh::open`) to automatically inherit your current `MBF_SSH_*` environment variables (`MBF_SSH_HOST`, `MBF_SSH_USER`, `MBF_SSH_PORT`, `MBF_SSH_KEY`, `MBF_SSH_PASSWORD`) and reuse any active `ControlMaster` SSH session without re-authenticating.
+- When `[deploy_path]` is provided, allocates a TTY (`ssh -t`), automatically enters `<deploy_path>/current` (if present, otherwise `<deploy_path>`), and launches the remote login shell. Respects `MBF_DRYRUN=1`.
 
 ---
 

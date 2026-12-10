@@ -396,13 +396,8 @@ function _mbf_cli_main() {
                     return 1
                 fi
             fi
-            if [ "$r_prompted" -eq 0 ] && ! mbf::is_dryrun && _mbf_ssh_is_tty && [ -z "${MBF_SSH_PASSWORD:-}" ]; then
-                if ! mbf::ssh::check "$r_host" >/dev/null 2>&1; then
-                    mbf::log::warn "[ssh:${r_host}] Connection check failed; prompting for SSH details..."
-                    MBF_SSH_HOST="$r_host"
-                    mbf::ssh::prompt --verify || return 1
-                    r_host="$MBF_SSH_HOST"
-                fi
+            if [ "$r_prompted" -eq 0 ]; then
+                _mbf_ssh_ensure_interactive "$r_host" || return 1
             fi
             mbf::ssh::exec_script ${r_flags[@]+"${r_flags[@]}"} "$r_host" "$r_script" "$@"
             ;;

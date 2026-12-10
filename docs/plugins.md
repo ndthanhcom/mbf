@@ -43,7 +43,8 @@ Implements Capistrano / Deployer.php-style atomic symlink deployments over SSH (
 - `mbf::deploy::symlink <host> <deploy_path> <release_path>` — Atomically switch `current` symlink (`mv -Tf`).
 - `mbf::deploy::cleanup <host> <deploy_path> [keep]` — Prune old releases while protecting active `current`.
 - `mbf::deploy::rollback <host> <deploy_path> [release_id]` / `mbf::deploy::releases <host> <deploy_path>` — Instant rollback and release listing.
-- `mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases] [...]` — Dynamic CLI entrypoint & completion provider for `mbf deploy`.
+- `mbf::deploy::cli [--helper | <script.sh> | run | rollback | releases | login] [...]` — Dynamic CLI entrypoint & completion provider for `mbf deploy`.
+- `mbf::deploy::login [user@host] [deploy_path]` — Open an interactive SSH login shell (run after `mbf deploy` to inherit active `MBF_SSH_*` credentials & ControlMaster session; optionally enters `<deploy_path>/current`).
 
 ```bash
 mbf::use ssh deploy
