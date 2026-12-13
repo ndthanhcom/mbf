@@ -116,7 +116,7 @@ function _mbf_log_ts() {
 function _mbf_log_level_rank() {
     case "${1,,}" in
         debug|plugin-debug) printf '0\n' ;;
-        info|ok)            printf '1\n' ;;
+        info|ok|dryrun)     printf '1\n' ;;
         warn|warning)       printf '2\n' ;;
         error)              printf '3\n' ;;
         quiet|silent|none)  printf '4\n' ;;
@@ -168,10 +168,19 @@ function _mbf_log() {
     local level="$1"
     local color="$2"
     shift 2
+
+    local raw_msg="$*"
+    # Auto-upgrade legacy `mbf::log::info "[DRYRUN] ..."` into `[DRYRUN]` yellow badge
+    if [ "$level" == "INFO" ] && [[ "$raw_msg" == "[DRYRUN] "* ]]; then
+        level="DRYRUN"
+        color="yellow"
+        raw_msg="${raw_msg#"[DRYRUN] "}"
+    fi
+
     _mbf_log_should_emit "$level" || return 0
 
     local msg ts=""
-    msg="$(_mbf_log_mask "$*")"
+    msg="$(_mbf_log_mask "$raw_msg")"
     printf -v ts '%(%Y-%m-%dT%H:%M:%S%z)T' -1 2>/dev/null || ts="$(date +'%Y-%m-%dT%H:%M:%S%z')"
 
     if [ "${MBF_LOG_FORMAT:-text}" == "json" ]; then

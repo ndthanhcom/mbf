@@ -69,10 +69,7 @@ function mbf::backup::prune() {
     local min_keep="${3:-1}"
 
     [ -d "$backup_dir" ] || return 0
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would prune backups older than ${keep_days} days in $backup_dir (keeping at least ${min_keep})"
-        return 0
-    fi
+    mbf::is_dryrun "Would prune backups older than ${keep_days} days in $backup_dir (keeping at least ${min_keep})" && return 0
 
     local -A protected=()
     if [ "$min_keep" -gt 0 ]; then

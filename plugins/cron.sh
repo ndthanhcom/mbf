@@ -29,8 +29,7 @@ function _mbf_cron_read() {
 # Write updated crontab entries (respects MBF_DRYRUN=1)
 function _mbf_cron_write() {
     local user="${1:-}"
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would update crontab${user:+ for $user}"
+    if mbf::is_dryrun "Would update crontab${user:+ for $user}"; then
         cat >/dev/null
         return 0
     fi

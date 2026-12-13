@@ -198,10 +198,7 @@ function mbf::template::render() {
     local rendered
     rendered="$(mbf::template::render_stdout "$tpl_file" "$@")" || return 1
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would render template $tpl_file -> $dest_file"
-        return 0
-    fi
+    mbf::is_dryrun "Would render template $tpl_file -> $dest_file" && return 0
 
     printf '%s\n' "$rendered" | mbf::template::write_atomic "$dest_file"
 }

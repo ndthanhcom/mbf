@@ -26,18 +26,14 @@ function mbf::exec::init_sudo() {
     fi
 }
 
-# Execute a command safely as an argument array (no `eval`), respecting MBF_DRYRUN=1
+# Execute a command safely as an argument array (no `eval`), respecting MBF_DRYRUN=1.
+# Central execution funnel for logging, dry-run command preview, debug tracing, and hooks.
 # Usage: mbf::exec::run cmd arg1 arg2 ...
 function mbf::exec::run() {
-    if [ $# -eq 0 ]; then
-        return 0
-    fi
+    [ $# -eq 0 ] && return 0
+    mbf::is_dryrun "Would execute: $*" && return 0
 
     mbf::log::info "Executing: $*"
-    if mbf::is_dryrun; then
-        return 0
-    fi
-
     local status=0
     "$@" || status=$?
     if [ "$status" -ne 0 ]; then
@@ -104,10 +100,7 @@ function mbf::exec::timeout() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would run with ${secs}s timeout: $*"
-        return 0
-    fi
+    mbf::is_dryrun "Would run (${secs}s timeout): $*" && return 0
 
     if command -v timeout >/dev/null 2>&1; then
         timeout "$secs" "$@"
@@ -394,11 +387,7 @@ function mbf::exec::step_run() {
     local status=0
     "$@" || status=$?
     if [ "$status" -eq 0 ]; then
-        if mbf::is_dryrun; then
-            mbf::log::info "[DRYRUN] Would mark step '$step_id' completed"
-        else
-            mbf::exec::step_mark "$step_id"
-        fi
+        mbf::is_dryrun "Would mark step '$step_id' completed" || mbf::exec::step_mark "$step_id"
     fi
     return "$status"
 }

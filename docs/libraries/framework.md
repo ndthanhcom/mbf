@@ -73,19 +73,17 @@ MBF_SUDO=1
 mbf::init
 ```
 
-### 5. `mbf::is_dryrun`
-Returns `0` (true) when `MBF_DRYRUN=1` is active. Use this inside custom functions before performing direct file writes or destructive actions.
+### 5. `mbf::is_dryrun [message...]`
+Returns `0` (true) when `MBF_DRYRUN=1` is active. Pass an optional message to log a yellow `[DRYRUN]` line in one call—ideal as a 1-line guard inside custom functions before direct file writes or destructive actions (100% safe under `mbf::strict`):
 
 ```bash
 function deploy_release_symlink() {
     local release_dir="$1"
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would point /var/www/current -> ${release_dir}"
-        return 0
-    fi
+    mbf::is_dryrun "Would point /var/www/current -> ${release_dir}" && return 0
     ln -sfn "$release_dir" /var/www/current
 }
 ```
+*(When executing external commands, prefer `mbf::exec::run`, which handles dry-run command previews automatically.)*
 
 ### 6. `mbf::version`
 Prints the current `mbf` semantic version string (e.g., `1.0.0`).

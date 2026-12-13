@@ -34,10 +34,7 @@ function mbf::notify::email() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would send email to '$to' with subject '$subject'"
-        return 0
-    fi
+    mbf::is_dryrun "Would send email to '$to' with subject '$subject'" && return 0
 
     if [ -n "${MBF_MAIL_CMD:-}" ]; then
         printf '%s\n' "$body" | "$MBF_MAIL_CMD" "$to" "$subject"

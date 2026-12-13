@@ -6,7 +6,7 @@
 
 ## Environment Variables
 
-- `MBF_DRYRUN=1` — When set, `mbf::exec::run`, `sudo`, and `as_user` log the command they would execute and return `0` without running it.
+- `MBF_DRYRUN=1` — When set, `mbf::exec::run`, `sudo`, `as_user`, `retry`, `timeout`, and `scripts_in_dir` emit a yellow `[DRYRUN] Would execute: ...` preview of the exact command and return `0` without running it.
 - `MBF_LOCK_DIR` — Directory for concurrency lock folders (default: `$MBF_RUNTIME_DIR/locks`).
 - `MBF_STATE_FILE` — File storing completed step IDs for `mbf::exec::step_run` (default: `$MBF_RUNTIME_DIR/steps.state`).
 
@@ -15,7 +15,7 @@
 ## Function Reference & Examples
 
 ### 1. `mbf::exec::run <cmd> [args...]`
-Executes `<cmd>` as an argument array (preserving spaces and special characters without `eval`). Logs the command, skips execution when `MBF_DRYRUN=1`, and logs an error with the exit code if the command fails (safe under `mbf::strict`).
+Central command execution funnel: executes `<cmd>` as an argument array (preserving spaces and special characters without `eval`). Routing mutating commands through `mbf::exec::run` gives consistent `[INFO] Executing:` logging, automatic yellow `[DRYRUN] Would execute:` command previews under `MBF_DRYRUN=1`, and error-with-exit-code reporting (safe under `mbf::strict`).
 
 ```bash
 mbf::use exec

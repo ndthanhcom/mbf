@@ -56,11 +56,11 @@ function _mbf_config_apply() {
                 diff_out="$(printf '%s' "$new_content" | diff -u /dev/null - 2>/dev/null || true)"
             fi
             if [ -n "$diff_out" ]; then
-                mbf::log::info "[DRYRUN] Diff for ${file}:"
+                mbf::is_dryrun "Diff for ${file}:"
                 printf '%s\n' "$diff_out" >&2
             fi
         else
-            mbf::log::info "[DRYRUN] Would update ${file}"
+            mbf::is_dryrun "Would update ${file}"
         fi
         return 0
     fi
@@ -399,7 +399,7 @@ function mbf::config::append_after_line() {
 function mbf::config::backup() {
     local file="$1"
     [ -f "$file" ] || return 1
-    mbf::is_dryrun && return 0
+    mbf::is_dryrun "Would back up ${file} -> ${file}.mbf.bak" && return 0
     cp -p "$file" "${file}.mbf.bak"
 }
 
@@ -411,7 +411,7 @@ function mbf::config::rollback() {
         mbf::log::error "mbf::config::rollback: no backup found for $file"
         return 1
     fi
-    mbf::is_dryrun && return 0
+    mbf::is_dryrun "Would roll back ${file} from ${file}.mbf.bak" && return 0
     mv -f "${file}.mbf.bak" "$file"
     mbf::log::warn "Rolled back $file from backup"
 }

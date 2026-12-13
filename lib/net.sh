@@ -86,10 +86,7 @@ function mbf::net::request() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would HTTP $method $url ${body:+with body: $body}"
-        return 0
-    fi
+    mbf::is_dryrun "Would HTTP $method $url ${body:+with body: $body}" && return 0
 
     local hdr
     if command -v curl >/dev/null 2>&1; then
@@ -156,8 +153,7 @@ function mbf::net::fetch() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would HTTP fetch $method $url ${body:+with body: $body}"
+    if mbf::is_dryrun "Would HTTP fetch $method $url ${body:+with body: $body}"; then
         MBF_HTTP_LAST_STATUS="200"
         return 0
     fi
@@ -199,10 +195,7 @@ function mbf::net::wait_http() {
     local expected="${3:-200}"
     local elapsed=0 code="000"
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would wait up to ${timeout}s for $url -> HTTP $expected"
-        return 0
-    fi
+    mbf::is_dryrun "Would wait up to ${timeout}s for $url -> HTTP $expected" && return 0
 
     while [ "$elapsed" -lt "$timeout" ]; do
         code="$(mbf::net::status_code "$url" 3 || echo 000)"
@@ -231,10 +224,7 @@ function mbf::net::download() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would download $url -> $dest"
-        return 0
-    fi
+    mbf::is_dryrun "Would download $url -> $dest" && return 0
 
     mkdir -p "$(dirname "$dest")" 2>/dev/null || true
     local tmp_dest
@@ -320,10 +310,7 @@ function mbf::net::wait_port() {
     local timeout="${3:-30}"
     local elapsed=0
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would wait for ${host}:${port}"
-        return 0
-    fi
+    mbf::is_dryrun "Would wait for ${host}:${port}" && return 0
 
     while [ "$elapsed" -lt "$timeout" ]; do
         if mbf::net::is_port_open "$port" "$host"; then

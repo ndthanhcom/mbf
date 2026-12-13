@@ -101,7 +101,23 @@ function test_exec_dryrun_sudo_as_user_locks_and_steps() {
 
     # Regression: step_run under MBF_DRYRUN=1 must NOT mark the step completed
     MBF_DRYRUN="1"
-    mbf::exec::step_run "01_setup_upgrade" mbf::exec::run true >/dev/null
+    local dry_exec_out dry_json_out dry_color_out dry_legacy_out
+    dry_exec_out="$(NO_COLOR=1 mbf::exec::run echo hello_dryrun 2>&1)"
+    assert_contains "$dry_exec_out" "[DRYRUN] Would execute: echo hello_dryrun"
+    assert_not_contains "$dry_exec_out" "[INFO] Executing:"
+
+    dry_json_out="$(MBF_LOG_FORMAT=json mbf::is_dryrun "Would reload nginx" 2>&1)"
+    assert_contains "$dry_json_out" '"level":"DRYRUN"'
+    assert_contains "$dry_json_out" '"message":"Would reload nginx"'
+
+    dry_color_out="$(FORCE_COLOR=1 NO_COLOR="" mbf::is_dryrun "Color preview" 2>&1)"
+    assert_contains "$dry_color_out" $'\033[1;33m[DRYRUN]'
+
+    dry_legacy_out="$(NO_COLOR=1 mbf::log::info "[DRYRUN] Legacy plugin preview" 2>&1)"
+    assert_contains "$dry_legacy_out" "[DRYRUN] Legacy plugin preview"
+    assert_not_contains "$dry_legacy_out" "[INFO]"
+
+    mbf::exec::step_run "01_setup_upgrade" mbf::exec::run true >/dev/null 2>&1
     MBF_DRYRUN="0"
     assert_eq "1" "$(mbf::exec::step_done "01_setup_upgrade" && echo 0 || echo 1)" "Dry-run must not persist step completion"
 

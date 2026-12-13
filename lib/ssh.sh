@@ -50,13 +50,15 @@ function _mbf_ssh_target() {
 # (never passes the password on argv; prefers `sshpass -e`, falls back to `SSH_ASKPASS`).
 function _mbf_ssh_exec() {
     if [ -z "${MBF_SSH_PASSWORD:-}" ]; then
-        "$@"
+        mbf::exec::run "$@"
         return $?
     fi
 
     if declare -F mbf::log::redact >/dev/null 2>&1; then
         mbf::log::redact "$MBF_SSH_PASSWORD"
     fi
+
+    mbf::is_dryrun "Would execute: $*" && return 0
 
     if command -v sshpass >/dev/null 2>&1; then
         SSHPASS="$MBF_SSH_PASSWORD" sshpass -e "$@"
@@ -165,10 +167,7 @@ function mbf::ssh::check() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [ssh:${host}] Would verify SSH connectivity"
-        return 0
-    fi
+    mbf::is_dryrun "[ssh:${host}] Would verify SSH connectivity" && return 0
 
     local -a _MBF_SSH_ARGS=()
     _mbf_ssh_build_opts "$host"
@@ -302,10 +301,7 @@ function mbf::ssh::open() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would open multiplexed SSH connection to $host"
-        return 0
-    fi
+    mbf::is_dryrun "[ssh:${host}] Would open multiplexed SSH connection" && return 0
 
     mkdir -p "$MBF_SSH_MUX_DIR" 2>/dev/null || return 1
     chmod 700 "$MBF_SSH_MUX_DIR" 2>/dev/null || true
@@ -362,19 +358,11 @@ function mbf::ssh::run() {
     local remote_cmd
     remote_cmd="$(_mbf_ssh_quote_args "$@")"
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [ssh:${host}] Would run: ${remote_cmd}"
-        return 0
-    fi
-
     local -a _MBF_SSH_ARGS=()
     _mbf_ssh_build_opts "$host"
 
     local status=0
     _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" || status=$?
-    if [ "$status" -ne 0 ]; then
-        mbf::log::error "[ssh:${host}] Command failed (exit $status): $*"
-    fi
     return "$status"
 }
 
@@ -389,10 +377,7 @@ function mbf::ssh::run_bash() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [ssh:${host}] Would stream bash script (${#code} bytes)"
-        return 0
-    fi
+    mbf::is_dryrun "[ssh:${host}] Would stream bash script (${#code} bytes): bash -s${*:+ -- $*}" && return 0
 
     local remote_cmd="bash -s"
     if [ $# -gt 0 ]; then
@@ -434,9 +419,9 @@ function mbf::ssh::exec_script() {
 
     if mbf::is_dryrun; then
         if [ "$self_remove" == "1" ]; then
-            mbf::log::info "[DRYRUN] [ssh:${host}] Would export, execute, and self-remove ${script_path}${*:+ $*}"
+            mbf::is_dryrun "[ssh:${host}] Would export, execute, and self-remove ${script_path}${*:+ $*}"
         else
-            mbf::log::info "[DRYRUN] [ssh:${host}] Would export and execute ${script_path}${*:+ $*}"
+            mbf::is_dryrun "[ssh:${host}] Would export and execute ${script_path}${*:+ $*}"
         fi
         return 0
     fi
@@ -509,21 +494,11 @@ function mbf::ssh::upload() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [ssh:${host}] Would upload ${local_path} -> ${host}:${remote_path}"
-        return 0
-    fi
-
     local -a _MBF_SSH_ARGS=()
     _mbf_ssh_build_opts "$host" "scp"
     [ -d "$local_path" ] && _MBF_SSH_ARGS+=(-r)
 
-    local status=0
-    _mbf_ssh_exec scp "${_MBF_SSH_ARGS[@]}" "$local_path" "${host}:${remote_path}" || status=$?
-    if [ "$status" -ne 0 ]; then
-        mbf::log::error "[ssh:${host}] Upload failed (exit $status): $local_path -> $remote_path"
-    fi
-    return "$status"
+    _mbf_ssh_exec scp "${_MBF_SSH_ARGS[@]}" "$local_path" "${host}:${remote_path}"
 }
 
 # Download a remote file or directory from `<host>:<remote_path>` to `<local_path>` via `scp`
@@ -544,22 +519,12 @@ function mbf::ssh::download() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [ssh:${host}] Would download ${host}:${remote_path} -> ${local_path}"
-        return 0
-    fi
-
-    mkdir -p "$(dirname "$local_path")" 2>/dev/null || true
+    mbf::is_dryrun || mkdir -p "$(dirname "$local_path")" 2>/dev/null || true
     local -a _MBF_SSH_ARGS=()
     _mbf_ssh_build_opts "$host" "scp"
     [ "$recursive" -eq 1 ] && _MBF_SSH_ARGS+=(-r)
 
-    local status=0
-    _mbf_ssh_exec scp "${_MBF_SSH_ARGS[@]}" "${host}:${remote_path}" "$local_path" || status=$?
-    if [ "$status" -ne 0 ]; then
-        mbf::log::error "[ssh:${host}] Download failed (exit $status): $remote_path -> $local_path"
-    fi
-    return "$status"
+    _mbf_ssh_exec scp "${_MBF_SSH_ARGS[@]}" "${host}:${remote_path}" "$local_path"
 }
 
 # Synchronize a local directory to `<host>:<remote_dir>` via `rsync` over SSH
@@ -579,11 +544,6 @@ function mbf::ssh::sync() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [ssh:${host}] Would rsync ${local_dir}/ -> ${host}:${remote_dir}/"
-        return 0
-    fi
-
     local -a _MBF_SSH_ARGS=()
     _mbf_ssh_build_opts "$host"
     local ssh_transport
@@ -592,12 +552,7 @@ function mbf::ssh::sync() {
     local src="${local_dir%/}/"
     local dst="${remote_dir%/}/"
 
-    local status=0
-    _mbf_ssh_exec rsync -az --delete -e "$ssh_transport" "$@" "$src" "${host}:${dst}" || status=$?
-    if [ "$status" -ne 0 ]; then
-        mbf::log::error "[ssh:${host}] Sync failed (exit $status): $src -> $dst"
-    fi
-    return "$status"
+    _mbf_ssh_exec rsync -az --delete -e "$ssh_transport" "$@" "$src" "${host}:${dst}"
 }
 
 # Execute a command across multiple hosts (comma- or space-separated).

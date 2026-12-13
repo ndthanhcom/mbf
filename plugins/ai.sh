@@ -297,10 +297,7 @@ function mbf::ai::ask() {
         fi
     }
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would query AI provider '$provider': ${base_prompt%%$'\n'*}"
-        return 0
-    fi
+    mbf::is_dryrun "Would query AI provider '$provider': ${base_prompt%%$'\n'*}" && return 0
 
     if [ "$provider" == "api" ]; then
         _mbf_ai_api_call "$prompt"

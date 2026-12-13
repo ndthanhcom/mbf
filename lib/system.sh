@@ -191,10 +191,7 @@ function mbf::system::service() {
     esac
     [ -n "$svc" ] || { mbf::log::error "mbf::system::service: service name is required"; return 1; }
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would $action service '$svc'"
-        return 0
-    fi
+    mbf::is_dryrun "Would $action service '$svc'" && return 0
 
     if [ "$action" == "enable" ]; then
         if command -v systemctl >/dev/null 2>&1; then
@@ -277,10 +274,7 @@ function mbf::system::user_ensure() {
         return 0
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would create user '$username' (home: $home_dir, shell: $shell)"
-        return 0
-    fi
+    mbf::is_dryrun "Would create user '$username' (home: $home_dir, shell: $shell)" && return 0
 
     if command -v useradd >/dev/null 2>&1; then
         mbf::system::as_root useradd -m -d "$home_dir" -s "$shell" "$username"
@@ -326,10 +320,7 @@ function mbf::system::ssh_key_add() {
         auth_file="${home_dir}/.ssh/authorized_keys"
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would add SSH key for '$username' to $auth_file"
-        return 0
-    fi
+    mbf::is_dryrun "Would add SSH key for '$username' to $auth_file" && return 0
 
     local ssh_dir
     ssh_dir="$(dirname "$auth_file")"
@@ -368,10 +359,7 @@ function mbf::system::sudo_nopasswd() {
     local sudoers_file="${sudoers_dir}/${username}"
     local rule="${username} ALL=(ALL) NOPASSWD: ${cmds}"
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would write sudoers rule '$rule' to $sudoers_file"
-        return 0
-    fi
+    mbf::is_dryrun "Would write sudoers rule '$rule' to $sudoers_file" && return 0
 
     local tmp_sudoers
     tmp_sudoers="$(mktemp "${TMPDIR:-/tmp}/mbf.sudoers.XXXXXX")" || return 1

@@ -14,6 +14,7 @@
 | `mbf::log::error` | `stderr` | `stderr` | Errors (prints stack trace if `MBF_DEBUG=1`) |
 | `mbf::log::debug` | `stderr` | `stderr` | Caller `file:line:func` debug trace (`MBF_DEBUG=1`) |
 | `mbf::log::debug_plugin` | `stderr` | `stderr` | Plugin/template lookup trace (`MBF_DEBUG_PLUGIN=1`) |
+| `mbf::is_dryrun "<msg>"` | `stderr` | `stdout` | Yellow `[DRYRUN]` simulation preview (`MBF_DRYRUN=1`; JSON `"level":"DRYRUN"`) |
 
 > [!TIP]
 > All log levels write to `stderr` by default so command substitutions (`result="$(my_func)"`) and pipes (`my_script | jq`) stay clean and never mix log lines with data. Set `MBF_LOG_STDERR=0` only if you explicitly want `info`/`ok` on `stdout`.

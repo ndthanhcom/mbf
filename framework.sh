@@ -236,9 +236,23 @@ function _mbf_on_err() {
     mbf::log::error "Error in $1:$2 — '$3' exited with status $4"
 }
 
-# Return 0 if dry-run mode (`MBF_DRYRUN=1`) is active
+# Return 0 if dry-run mode (`MBF_DRYRUN=1`) is active.
+# When a message is passed and dry-run is active, logs it with the `[DRYRUN]` badge/color.
+# Usage:
+#   mbf::is_dryrun && return 0
+#   mbf::is_dryrun "Would reload nginx" && return 0
 function mbf::is_dryrun() {
-    [ "${MBF_DRYRUN:-0}" == "1" ]
+    [ "${MBF_DRYRUN:-0}" == "1" ] || return 1
+    if [ $# -gt 0 ]; then
+        if declare -F _mbf_log_out >/dev/null 2>&1; then
+            _mbf_log_out "DRYRUN" "yellow" "$*"
+        elif declare -F mbf::log::info >/dev/null 2>&1; then
+            mbf::log::info "[DRYRUN] $*"
+        else
+            printf '[DRYRUN] %s\n' "$*" >&2
+        fi
+    fi
+    return 0
 }
 
 # Replace the content of <file> with stdin while preserving its mode, owner and
@@ -306,10 +320,7 @@ function mbf::update() {
     [ -n "$branch" ] && cmd+=(origin "$branch")
 
     mbf::log::info "Updating mbf in ${MBF_HOME}..."
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would run: ${cmd[*]}"
-        return 0
-    fi
+    mbf::is_dryrun "Would run: ${cmd[*]}" && return 0
 
     if "${cmd[@]}"; then
         chmod +x "${MBF_HOME}/bin/mbf" "${MBF_HOME}/framework.sh" 2>/dev/null || true
@@ -372,10 +383,7 @@ function mbf::switch_version() {
         fi
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] Would fetch tags and checkout '${target}' in ${MBF_HOME}"
-        return 0
-    fi
+    mbf::is_dryrun "Would fetch tags and checkout '${target}' in ${MBF_HOME}" && return 0
 
     mbf::log::info "Switching mbf in ${MBF_HOME} to '${target}'..."
     git -C "$MBF_HOME" fetch --tags origin >/dev/null 2>&1 || true

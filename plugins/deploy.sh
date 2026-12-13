@@ -59,10 +59,7 @@ function mbf::deploy::lock() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would acquire lock in ${deploy_path}/.dep/deploy.lock"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would acquire lock in ${deploy_path}/.dep/deploy.lock" && return 0
 
     local token
     token="${BASHPID:-$$}_$(date -u +%s)_${RANDOM}"
@@ -152,8 +149,7 @@ function mbf::deploy::prepare() {
     fi
 
     local release_path="${deploy_path}/releases/${release_id}"
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would prepare release directory ${release_path}" >&2
+    if mbf::is_dryrun "[deploy:${host}] Would prepare release directory ${release_path}" >&2; then
         printf '%s\n' "$release_path"
         return 0
     fi
@@ -221,10 +217,7 @@ function mbf::deploy::shared() {
         fi
     done
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would link ${dir_count} shared dir(s) and ${file_count} shared file(s) into ${release_path}"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would link ${dir_count} shared dir(s) and ${file_count} shared file(s) into ${release_path}" && return 0
 
     local shared_script='
 set -eu
@@ -299,10 +292,7 @@ function mbf::deploy::writable() {
         fi
     done
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would chmod ${mode} on ${#MBF_DEPLOY_WRITABLE_DIRS[@]} writable dir(s)"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would chmod ${mode} on ${#MBF_DEPLOY_WRITABLE_DIRS[@]} writable dir(s)" && return 0
 
     local writable_script='
 set -eu
@@ -332,10 +322,7 @@ function mbf::deploy::symlink() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would atomically link ${deploy_path}/current -> ${release_path}"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would atomically link ${deploy_path}/current -> ${release_path}" && return 0
 
     local symlink_script='
 set -eu
@@ -377,10 +364,7 @@ function mbf::deploy::cleanup() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would keep latest ${keep} release(s) in ${deploy_path}/releases"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would keep latest ${keep} release(s) in ${deploy_path}/releases" && return 0
 
     local cleanup_script='
 set -eu
@@ -425,10 +409,7 @@ function mbf::deploy::rollback() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would roll back ${deploy_path}/current${target_id:+ to ${target_id}}"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would roll back ${deploy_path}/current${target_id:+ to ${target_id}}" && return 0
 
     local rollback_script='
 set -eu
@@ -550,10 +531,7 @@ function mbf::deploy::run() {
     fi
 
     if [ -f "$cmd_or_script" ]; then
-        if mbf::is_dryrun; then
-            mbf::log::info "[DRYRUN] [deploy:${host}] Would export and run local script '${cmd_or_script}' in ${target_path}"
-            return 0
-        fi
+        mbf::is_dryrun "[deploy:${host}] Would export and run local script '${cmd_or_script}' in ${target_path}" && return 0
         local payload_src="$cmd_or_script"
         if grep -qE 'mbf[[:space:]]+--init|mbf[[:space:]]+init|framework\.sh|mbf::use' "$cmd_or_script" 2>/dev/null; then
             if ! declare -F mbf::exporter::run >/dev/null 2>&1 && [ -f "${MBF_HOME:-}/tools/exporter.sh" ]; then
@@ -594,10 +572,7 @@ function mbf::deploy::run() {
         return $?
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would run in ${target_path}: ${cmd_or_script}${*:+ $*}"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would run in ${target_path}: ${cmd_or_script}${*:+ $*}" && return 0
 
     local remote_runner='
 set -eu
@@ -631,10 +606,7 @@ function mbf::deploy::login() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        mbf::log::info "[DRYRUN] [deploy:${host}] Would open interactive SSH shell${deploy_path:+ in ${deploy_path}}"
-        return 0
-    fi
+    mbf::is_dryrun "[deploy:${host}] Would open interactive SSH shell${deploy_path:+ in ${deploy_path}}" && return 0
 
     if [ "$prompted" -eq 0 ]; then
         _mbf_ssh_ensure_interactive "$host" || return 1
