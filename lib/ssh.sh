@@ -519,7 +519,9 @@ function mbf::ssh::download() {
         return 1
     fi
 
-    mbf::is_dryrun || mkdir -p "$(dirname "$local_path")" 2>/dev/null || true
+    local local_dir
+    local_dir="$(dirname "$local_path")"
+    [ -d "$local_dir" ] || mbf::exec::run mkdir -p "$local_dir"
     local -a _MBF_SSH_ARGS=()
     _mbf_ssh_build_opts "$host" "scp"
     [ "$recursive" -eq 1 ] && _MBF_SSH_ARGS+=(-r)

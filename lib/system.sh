@@ -320,20 +320,18 @@ function mbf::system::ssh_key_add() {
         auth_file="${home_dir}/.ssh/authorized_keys"
     fi
 
-    mbf::is_dryrun "Would add SSH key for '$username' to $auth_file" && return 0
-
     local ssh_dir
     ssh_dir="$(dirname "$auth_file")"
-    mkdir -p "$ssh_dir"
-    [ "$is_custom" -eq 0 ] && chmod 700 "$ssh_dir"
+    mbf::exec::run mkdir -p "$ssh_dir"
+    [ "$is_custom" -eq 0 ] && mbf::exec::run chmod 700 "$ssh_dir"
     mbf::config::ensure "$auth_file" "$pubkey"
-    chmod 600 "$auth_file"
+    mbf::exec::run chmod 600 "$auth_file"
 
     if [ "$(id -u)" == "0" ] && mbf::system::user_exists "$username"; then
         if [ "$is_custom" -eq 0 ]; then
-            chown -R "${username}:" "$ssh_dir"
+            mbf::exec::run chown -R "${username}:" "$ssh_dir"
         else
-            chown "${username}:" "$auth_file"
+            mbf::exec::run chown "${username}:" "$auth_file"
         fi
     fi
 }
@@ -375,10 +373,10 @@ function mbf::system::sudo_nopasswd() {
     fi
 
     if [ -d "$sudoers_dir" ] && [ -w "$sudoers_dir" ]; then
-        mv -f "$tmp_sudoers" "$sudoers_file"
+        mbf::exec::run mv -f "$tmp_sudoers" "$sudoers_file"
     elif [ ! -d "$sudoers_dir" ] && [ -w "$(dirname "$sudoers_dir")" ]; then
-        mkdir -p "$sudoers_dir"
-        mv -f "$tmp_sudoers" "$sudoers_file"
+        mbf::exec::run mkdir -p "$sudoers_dir"
+        mbf::exec::run mv -f "$tmp_sudoers" "$sudoers_file"
     else
         mbf::system::as_root mkdir -p "$sudoers_dir" || { rm -f "$tmp_sudoers"; return 1; }
         mbf::system::as_root cp -f "$tmp_sudoers" "$sudoers_file" || { rm -f "$tmp_sudoers"; return 1; }

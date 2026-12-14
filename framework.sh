@@ -305,7 +305,7 @@ function _mbf_find_sorted() {
 # Update the mbf framework installation via git pull
 # Usage: mbf::update [branch]
 function mbf::update() {
-    mbf::use log
+    mbf::use log exec
     local branch="${1:-}"
     if [ ! -e "${MBF_HOME}/.git" ]; then
         mbf::log::error "Cannot update mbf: '${MBF_HOME}' is not a git repository."
@@ -320,9 +320,8 @@ function mbf::update() {
     [ -n "$branch" ] && cmd+=(origin "$branch")
 
     mbf::log::info "Updating mbf in ${MBF_HOME}..."
-    mbf::is_dryrun "Would run: ${cmd[*]}" && return 0
-
-    if "${cmd[@]}"; then
+    if mbf::exec::run "${cmd[@]}"; then
+        mbf::is_dryrun && return 0
         chmod +x "${MBF_HOME}/bin/mbf" "${MBF_HOME}/framework.sh" 2>/dev/null || true
         mbf::log::ok "mbf updated successfully."
         return 0

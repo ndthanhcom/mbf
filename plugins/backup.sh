@@ -25,20 +25,17 @@ function mbf::backup::archive_dir() {
         return 1
     fi
 
-    if mbf::is_dryrun; then
-        printf '%s\n' "$archive_path"
-        return 0
-    fi
-
-    mkdir -p "$dest_dir" || return 1
-    tar -czf "$archive_path" -C "$(dirname "$src_dir")" "$(basename "$src_dir")" || {
+    mbf::exec::run mkdir -p "$dest_dir" || return 1
+    mbf::exec::run tar -czf "$archive_path" -C "$(dirname "$src_dir")" "$(basename "$src_dir")" || {
         rm -f "$archive_path"
         return 1
     }
 
-    local hash
-    if hash="$(mbf::str::sha256 "$archive_path")"; then
-        printf '%s  %s\n' "$hash" "$(basename "$archive_path")" > "${archive_path}.sha256"
+    if ! mbf::is_dryrun; then
+        local hash
+        if hash="$(mbf::str::sha256 "$archive_path")"; then
+            printf '%s  %s\n' "$hash" "$(basename "$archive_path")" > "${archive_path}.sha256"
+        fi
     fi
     printf '%s\n' "$archive_path"
 }
@@ -69,7 +66,6 @@ function mbf::backup::prune() {
     local min_keep="${3:-1}"
 
     [ -d "$backup_dir" ] || return 0
-    mbf::is_dryrun "Would prune backups older than ${keep_days} days in $backup_dir (keeping at least ${min_keep})" && return 0
 
     local -A protected=()
     if [ "$min_keep" -gt 0 ]; then
@@ -93,6 +89,6 @@ function mbf::backup::prune() {
     while IFS= read -r old_file; do
         [ -n "$old_file" ] || continue
         [ -n "${protected[$old_file]:-}" ] && continue
-        rm -f "$old_file"
+        mbf::exec::run rm -f "$old_file"
     done < <(find "$backup_dir" -maxdepth 1 -type f \( -name "*.tar.gz" -o -name "*.tar.gz.sha256" \) -mtime "+${keep_days}")
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # @mbf-module: config
-# mbf:requires log
+# mbf:requires log exec
 # ==============================================================================
 # mbf core library: config
 # Safe key-value, directive, line and block-based config file editing + backup
@@ -249,7 +249,7 @@ function mbf::config::insert() {
     local file="$1"
     shift
     [ -f "$file" ] || return 1
-    mbf::is_dryrun && return 0
+    mbf::is_dryrun "Would append line to ${file}" && return 0
     printf '%s\n' "$*" >> "$file"
 }
 
@@ -399,8 +399,7 @@ function mbf::config::append_after_line() {
 function mbf::config::backup() {
     local file="$1"
     [ -f "$file" ] || return 1
-    mbf::is_dryrun "Would back up ${file} -> ${file}.mbf.bak" && return 0
-    cp -p "$file" "${file}.mbf.bak"
+    mbf::exec::run cp -p "$file" "${file}.mbf.bak"
 }
 
 # Restore a config file from its `.mbf.bak` backup
@@ -411,9 +410,8 @@ function mbf::config::rollback() {
         mbf::log::error "mbf::config::rollback: no backup found for $file"
         return 1
     fi
-    mbf::is_dryrun "Would roll back ${file} from ${file}.mbf.bak" && return 0
-    mv -f "${file}.mbf.bak" "$file"
-    mbf::log::warn "Rolled back $file from backup"
+    mbf::exec::run mv -f "${file}.mbf.bak" "$file" || return 1
+    mbf::is_dryrun || mbf::log::warn "Rolled back $file from backup"
 }
 
 # Safely load KEY=VALUE pairs from a `.env` file WITHOUT `source` or `eval` (zero code execution).
