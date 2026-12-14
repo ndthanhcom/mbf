@@ -21,7 +21,12 @@ function test_cli_init_version_help_and_list() {
     assert_contains "$help_out" "mbf export"
     assert_contains "$help_out" "mbf ai ask"
     assert_contains "$help_out" "mbf deploy <script.sh>"
+    assert_contains "$help_out" "mbf deploy login [user@host] [path]"
     assert_contains "$help_out" "mbf notify alert"
+
+    local last_deploy_line
+    last_deploy_line="$(printf '%s\n' "$help_out" | awk '/^  mbf deploy /{last=$0} END{print last}')"
+    assert_contains "$last_deploy_line" "mbf deploy login [user@host] [path]"
     assert_not_contains "$help_out" "--version"
     assert_not_contains "$help_out" "--help"
     assert_not_contains "$help_out" "mbf ai detect"
@@ -231,6 +236,7 @@ EOF
     assert_contains "$comp_deploy" "run"
     assert_contains "$comp_deploy" "rollback"
     assert_contains "$comp_deploy" "releases"
+    assert_contains "$(bash "$mbf_bin" __complete 2 mbf deploy "l")" "login"
 
     zsh_comp="$(bash "$mbf_bin" completion zsh)"
     assert_contains "$zsh_comp" "bashcompinit"

@@ -59,6 +59,11 @@ function test_backup_plugin_archive_verify_and_prune() {
     mkdir -p "$src_dir"
     printf 'catalog_product_image\n' > "${src_dir}/hero.jpg"
 
+    local dry_arch_err
+    dry_arch_err="$(NO_COLOR=1 MBF_DRYRUN=1 mbf::backup::archive_dir "$src_dir" "${work_dir}/dry_backups" "m2_dry" 2>&1)"
+    assert_contains "$dry_arch_err" "[DRYRUN] Would execute: tar -czf"
+    assert_eq "no" "$([ -d "${work_dir}/dry_backups" ] && echo yes || echo no)" "Dry-run archive_dir must not create dest_dir"
+
     archive="$(MBF_LOG_STDERR=0 mbf::backup::archive_dir "$src_dir" "$dest_dir" "m2_media")"
     assert_not_contains "$archive" "Executing:"
     assert_file_exists "$archive"
@@ -76,6 +81,11 @@ function test_backup_plugin_archive_verify_and_prune() {
     printf 'sha2\n' > "${old_dir}/app_old2.tar.gz.sha256"
     touch -t 202001010000 "${old_dir}/app_old1.tar.gz" "${old_dir}/app_old1.tar.gz.sha256"
     touch -t 202001020000 "${old_dir}/app_old2.tar.gz" "${old_dir}/app_old2.tar.gz.sha256"
+
+    local dry_prune
+    dry_prune="$(NO_COLOR=1 MBF_DRYRUN=1 mbf::backup::prune "$old_dir" 7 2>&1)"
+    assert_contains "$dry_prune" "[DRYRUN] Would execute: rm -f ${old_dir}/app_old1.tar.gz"
+    assert_file_exists "${old_dir}/app_old1.tar.gz" "Dry-run prune must not delete files"
 
     mbf::backup::prune "$old_dir" 7
     assert_eq "no" "$([ -f "${old_dir}/app_old1.tar.gz" ] && echo yes || echo no)" "Older excess backup must be pruned"

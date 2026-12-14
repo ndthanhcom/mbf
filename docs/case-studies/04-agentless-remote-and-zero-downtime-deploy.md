@@ -133,4 +133,7 @@ mbf deploy run deploy@web-01.example.com /var/www/shop ./hooks/warm_cache.sh
 # Inspect active & previous releases or roll back instantly from the CLI
 mbf deploy releases deploy@web-01.example.com /var/www/shop
 mbf deploy rollback deploy@web-01.example.com /var/www/shop
+
+# Log straight into /var/www/shop/current after deploying (inherits active MBF_SSH_* credentials & mux session)
+mbf deploy login deploy@web-01.example.com /var/www/shop
 ```

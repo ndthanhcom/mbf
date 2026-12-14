@@ -13,7 +13,7 @@ Agentless SSH remote execution, `ControlMaster` connection multiplexing, file up
 | :--- | :--- | :--- |
 | `MBF_SSH_HOST` | *(empty)* | Default target host when omitted (optional) |
 | `MBF_SSH_USER` | *(empty)* | Default SSH username (applied when `<host>` has no `user@`) |
-| `MBF_SSH_PASSWORD` | *(empty)* | Opt-in SSH password (auto-redacted; uses `sshpass -e` or `SSH_ASKPASS`, never `argv`) |
+| `MBF_SSH_PASSWORD` | *(empty)* | Opt-in SSH password (auto-redacted; uses `sshpass -e` or one-shot `SSH_ASKPASS`, never `argv`; sets `NumberOfPasswordPrompts=1` and `StrictHostKeyChecking=accept-new` unless overridden in `MBF_SSH_OPTS`) |
 | `MBF_SSH_PORT` | *(empty)* | Custom SSH port (`-p` / `-P`) |
 | `MBF_SSH_KEY` | *(empty)* | Path to SSH private key (`-i`) |
 | `MBF_SSH_TIMEOUT` | `10` | `ConnectTimeout` in seconds |

@@ -129,8 +129,17 @@ function test_backup_rollback_delete_and_append_after_line() {
     mbf::exec::tmpfile conf
     printf 'MAGENTO_MODE=production\nVARNISH_PORT=6081\nDEBUG_TOOLBAR=1\n' > "$conf"
 
+    local dry_bak dry_rb
+    dry_bak="$(NO_COLOR=1 MBF_DRYRUN=1 mbf::config::backup "$conf" 2>&1)"
+    assert_contains "$dry_bak" "[DRYRUN] Would execute: cp -p $conf ${conf}.mbf.bak"
+    assert_eq "no" "$([ -f "${conf}.mbf.bak" ] && echo yes || echo no)" "Dry-run backup must not create .mbf.bak"
+
     mbf::config::backup "$conf"
     mbf::config::replace_line "$conf" "MAGENTO_MODE" "MAGENTO_MODE=developer"
+    assert_contains "$(cat "$conf")" "MAGENTO_MODE=developer"
+
+    dry_rb="$(NO_COLOR=1 MBF_DRYRUN=1 mbf::config::rollback "$conf" 2>&1)"
+    assert_contains "$dry_rb" "[DRYRUN] Would execute: mv -f ${conf}.mbf.bak $conf"
     assert_contains "$(cat "$conf")" "MAGENTO_MODE=developer"
 
     mbf::config::rollback "$conf" 2>/dev/null

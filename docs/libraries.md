@@ -18,7 +18,7 @@ Sourced at the top of every `mbf` script (`source "$(mbf --init)"`). Enforces Ba
 - `mbf::is_loaded <module>` — Return `0` if `<module>` is already loaded.
 - `mbf::init` — Optional explicit initialization (runs `mbf::exec::init_sudo` when `MBF_SUDO=1`).
 - `mbf::strict` — Enable `set -Eeuo pipefail` with an `ERR` trap that logs failing file, line, command, and exit code.
-- `mbf::is_dryrun` — Return `0` when `MBF_DRYRUN=1`.
+- `mbf::is_dryrun [message...]` — Return `0` when `MBF_DRYRUN=1`; when given a message, logs a yellow `[DRYRUN]` line (JSON `"level":"DRYRUN"`) in one strict-safe call (`mbf::is_dryrun "Would ..." && return 0`).
 - `mbf::update [branch]` — Update the `mbf` installation via `git pull --ff-only` (`mbf version update`).
 - `mbf::list_versions` — List available Git version tags in `$MBF_HOME` (`mbf version list`).
 - `mbf::switch_version <tag_or_branch> [--force]` — Switch local `$MBF_HOME` to a specific Git tag or branch (`mbf version change <tag>`).
@@ -90,7 +90,7 @@ Executes commands safely as argument arrays (no `eval`), respects `MBF_DRYRUN=1`
 
 ### Functions
 - `mbf::exec::init_sudo` — Pre-authenticate `sudo -v` session when non-root.
-- `mbf::exec::run <cmd> [args...]` — Execute command safely; skips execution when `MBF_DRYRUN=1`.
+- `mbf::exec::run <cmd> [args...]` — Central command runner: logs `[INFO] Executing:` in real runs, previews yellow `[DRYRUN] Would execute:` when `MBF_DRYRUN=1`, and supports `MBF_EXEC_QUIET=1` to suppress info/error logs while preserving dry-run previews.
 - `mbf::exec::sudo <cmd> [args...]` — Execute command with `sudo` when non-root.
 - `mbf::exec::as_user <username> <cmd> [args...]` — Execute command as `<username>`.
 - `mbf::exec::retry <attempts> <delay_sec> <cmd> [args...]` — Retry command on failure (supports `MBF_RETRY_BACKOFF=exp`).

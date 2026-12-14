@@ -20,6 +20,8 @@
 ## 60-Second Quick Start
 
 ### 1. Install
+> **Requirements**: Bash ≥ 4.3, `git`, `awk`, `sed`, `grep`, `mktemp` *(verified automatically by `install.sh`; optional `curl`/`ssh` for `net`/`remote`)*.
+
 ```bash
 # Option 1: One-Line Remote Install (Recommended — supports `--version v1.0.0`)
 curl -fsSL https://raw.githubusercontent.com/ndthanhcom/mbf/master/install.sh | bash
@@ -78,7 +80,7 @@ Click any module name for its **detailed function-by-function guide and code exa
 | **`framework`** | [`docs/libraries/framework.md`](docs/libraries/framework.md) | Core loader (`mbf::use`), `mbf::strict`, `mbf::is_dryrun`, `MBF_RUNTIME_DIR` & `mbf::version` |
 | **`log`** | [`docs/libraries/log.md`](docs/libraries/log.md) | Structured logging (text/JSON/CI), `MBF_LOG_LEVEL` filtering, TTY auto-color, secret redaction, stack traces & file sink |
 | **`args`** | [`docs/libraries/args.md`](docs/libraries/args.md) | Declarative CLI flags (`-nv`, `--no-flag`), options (`[env: VAR]`), repeatable `multi` arrays, `require`, subcommand dispatch & auto `--help` |
-| **`exec`** | [`docs/libraries/exec.md`](docs/libraries/exec.md) | Dry-run runner, exponential retry, `timeout`, `confirm`, `EXIT`/`INT`/`TERM` traps, locks & steps |
+| **`exec`** | [`docs/libraries/exec.md`](docs/libraries/exec.md) | Central command runner (yellow `[DRYRUN]` preview, `MBF_EXEC_QUIET`), exponential retry, `timeout`, `confirm`/`prompt`, `EXIT`/`INT`/`TERM` traps, locks & steps |
 | **`ssh`** | [`docs/libraries/ssh.md`](docs/libraries/ssh.md) | Agentless SSH (`--self-remove`), `check`, `prompt`, password/key auth, ControlMaster mux, download/sync & multi-host |
 | **`system`** | [`docs/libraries/system.md`](docs/libraries/system.md) | Cross-env detection (`linux`/`macos`/`gitbash`/`wsl`/`termux`), packages, services, users & checks |
 | **`config`** | [`docs/libraries/config.md`](docs/libraries/config.md) | Idempotent KV/directive/INI-section/block edits, `--dry-run` `diff -u` preview, `.mbf.bak` rollback, safe `load_env` & `*_FILE` secret reader |
