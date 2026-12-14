@@ -49,6 +49,40 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+check_requirements() {
+    local bash_major="${MBF_BASH_MAJOR_OVERRIDE:-${BASH_VERSINFO[0]:-0}}"
+    local bash_minor="${MBF_BASH_MINOR_OVERRIDE:-${BASH_VERSINFO[1]:-0}}"
+    if [ "$bash_major" -lt 4 ] || { [ "$bash_major" -eq 4 ] && [ "$bash_minor" -lt 3 ]; }; then
+        echo "[mbf] Error: Bash >= 4.3 is required (current: ${BASH_VERSION:-unknown}). On macOS run: brew install bash" >&2
+        exit 1
+    fi
+
+    local missing="" cmd
+    for cmd in git awk sed grep mktemp; do
+        if ! command -v "$cmd" >/dev/null 2>&1; then
+            missing="${missing} ${cmd}"
+        fi
+    done
+    if [ -n "$missing" ]; then
+        echo "[mbf] Error: missing required tool(s):${missing}" >&2
+        echo "[mbf] Install them first (e.g. apt-get install -y${missing} | apk add${missing} | brew install${missing})" >&2
+        exit 1
+    fi
+
+    local optional_missing=""
+    if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+        optional_missing="${optional_missing} curl"
+    fi
+    if ! command -v ssh >/dev/null 2>&1; then
+        optional_missing="${optional_missing} ssh"
+    fi
+    if [ -n "$optional_missing" ]; then
+        echo "[mbf] Note: optional tool(s) not found (needed for net/ssh/remote):${optional_missing}" >&2
+    fi
+}
+
+check_requirements
+
 SCRIPT_SOURCE="${BASH_SOURCE[0]:-}"
 if [ -n "$SCRIPT_SOURCE" ] && [ -f "$(dirname "$SCRIPT_SOURCE")/framework.sh" ]; then
     LOCAL_SRC_DIR="$(cd "$(dirname "$SCRIPT_SOURCE")" && pwd)"

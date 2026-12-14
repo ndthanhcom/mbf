@@ -29,6 +29,25 @@ function test_installer_rc_file_and_idempotency() {
     printf '# User zshrc\n' > "$mock_zshrc"
     bash "${MBF_HOME}/install.sh" --in-place --rc-file "$mock_zshrc" >/dev/null
     assert_contains "$(cat "$mock_zshrc")" 'eval "$(mbf completion zsh)"'
+
+    # Requirements check: fail fast on Bash < 4.3
+    local req_rc=0 req_out=""
+    req_out="$(MBF_BASH_MAJOR_OVERRIDE=4 MBF_BASH_MINOR_OVERRIDE=2 bash "${MBF_HOME}/install.sh" --in-place --rc-file "$mock_rc" 2>&1)" || req_rc=$?
+    assert_eq "1" "$req_rc" "install.sh must fail on Bash < 4.3"
+    assert_contains "$req_out" "Bash >= 4.3 is required"
+
+    # Requirements check: fail fast when git is missing
+    local no_git_bin="${mock_dir}/no_git_bin" tool tool_path
+    mkdir -p "$no_git_bin"
+    for tool in awk sed grep mktemp; do
+        tool_path="$(command -v "$tool")"
+        printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$tool_path" > "${no_git_bin}/${tool}"
+        chmod +x "${no_git_bin}/${tool}"
+    done
+    req_rc=0
+    req_out="$(PATH="$no_git_bin" "$BASH" "${MBF_HOME}/install.sh" --in-place --rc-file "$mock_rc" 2>&1)" || req_rc=$?
+    assert_eq "1" "$req_rc" "install.sh must fail when git is missing"
+    assert_contains "$req_out" "missing required tool(s): git"
 }
 
 function test_mbf_cli_list_ranks_new_ext_doctor_and_unknown_cmd() {
