@@ -194,6 +194,7 @@ function test_deploy_fetch_git_upload_release_and_dryrun() {
     local login_out
     login_out="$(mbf::deploy::login "deploy@web-01" 2>&1)"
     assert_contains "$login_out" "Opening interactive SSH shell"
+    assert_not_contains "$login_out" "Executing: ssh"
     assert_called_with "ssh" "deploy@web-01"
     assert_not_called_with "ssh" "BatchMode=yes"
 

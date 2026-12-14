@@ -28,15 +28,17 @@ function mbf::exec::init_sudo() {
 
 # Execute a command safely as an argument array (no `eval`), respecting MBF_DRYRUN=1.
 # Central execution funnel for logging, dry-run command preview, debug tracing, and hooks.
+# Set `MBF_EXEC_QUIET=1` to suppress `[INFO] Executing:` / `[ERROR] Command failed:` logs
+# (dry-run previews and hooks still run).
 # Usage: mbf::exec::run cmd arg1 arg2 ...
 function mbf::exec::run() {
     [ $# -eq 0 ] && return 0
     mbf::is_dryrun "Would execute: $*" && return 0
 
-    mbf::log::info "Executing: $*"
+    [ "${MBF_EXEC_QUIET:-0}" == "1" ] || mbf::log::info "Executing: $*"
     local status=0
     "$@" || status=$?
-    if [ "$status" -ne 0 ]; then
+    if [ "$status" -ne 0 ] && [ "${MBF_EXEC_QUIET:-0}" != "1" ]; then
         mbf::log::error "Command failed (exit $status): $*"
     fi
     return "$status"

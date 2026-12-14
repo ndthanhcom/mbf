@@ -25,8 +25,8 @@ function mbf::backup::archive_dir() {
         return 1
     fi
 
-    mbf::exec::run mkdir -p "$dest_dir" || return 1
-    mbf::exec::run tar -czf "$archive_path" -C "$(dirname "$src_dir")" "$(basename "$src_dir")" || {
+    MBF_LOG_STDERR=1 mbf::exec::run mkdir -p "$dest_dir" || return 1
+    MBF_LOG_STDERR=1 mbf::exec::run tar -czf "$archive_path" -C "$(dirname "$src_dir")" "$(basename "$src_dir")" || {
         rm -f "$archive_path"
         return 1
     }

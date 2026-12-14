@@ -154,7 +154,7 @@ function mbf::deploy::prepare() {
         return 0
     fi
 
-    mbf::ssh::run "$host" mkdir -p "$release_path" || return 1
+    MBF_LOG_STDERR=1 mbf::ssh::run "$host" mkdir -p "$release_path" || return 1
     printf '%s\n' "$release_path"
 }
 
@@ -471,7 +471,7 @@ printf "%s\n" "$target_id" > "${deploy_path}/.dep/current_release"
 printf "%s rollback %s\n" "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$target_id" >> "${deploy_path}/.dep/releases.log"
 printf "%s\n" "$target_path"
 '
-    mbf::ssh::run_bash "$host" "$rollback_script" "$deploy_path" "$target_id"
+    MBF_LOG_STDERR=1 mbf::ssh::run_bash "$host" "$rollback_script" "$deploy_path" "$target_id"
 }
 
 # List available releases on `<host>`, marking the currently active release with `*`
@@ -512,7 +512,7 @@ done < <(
     done | LC_ALL=C sort -r
 )
 '
-    mbf::ssh::run_bash "$host" "$list_script" "$deploy_path"
+    MBF_LOG_STDERR=1 mbf::ssh::run_bash "$host" "$list_script" "$deploy_path"
 }
 
 # Execute a local MBF/Bash script (auto-exported agentlessly) or remote command inside
@@ -626,10 +626,10 @@ function mbf::deploy::login() {
         local q_path
         printf -v q_path '%q' "${deploy_path%/}"
         local remote_cmd="_mbf_dp=${q_path}; [ -d \"\${_mbf_dp}/current\" ] && _mbf_dp=\"\${_mbf_dp}/current\"; cd \"\$_mbf_dp\" 2>/dev/null || cd ${q_path} 2>/dev/null || true; exec \"\${SHELL:-/bin/bash}\" -l"
-        _mbf_ssh_exec ssh -t "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd"
+        MBF_EXEC_QUIET=1 _mbf_ssh_exec ssh -t "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd"
     else
         mbf::log::info "[deploy:${host}] Opening interactive SSH shell${conn_note}..."
-        _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host"
+        MBF_EXEC_QUIET=1 _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host"
     fi
 }
 

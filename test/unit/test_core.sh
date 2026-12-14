@@ -117,9 +117,20 @@ function test_exec_dryrun_sudo_as_user_locks_and_steps() {
     assert_contains "$dry_legacy_out" "[DRYRUN] Legacy plugin preview"
     assert_not_contains "$dry_legacy_out" "[INFO]"
 
+    # MBF_EXEC_QUIET=1 still emits [DRYRUN] preview, while suppressing Executing/Command failed in real runs
+    local quiet_dry quiet_real quiet_err quiet_rc=0
+    quiet_dry="$(NO_COLOR=1 MBF_EXEC_QUIET=1 mbf::exec::run echo quiet_dry 2>&1)"
+    assert_contains "$quiet_dry" "[DRYRUN] Would execute: echo quiet_dry"
+
     mbf::exec::step_run "01_setup_upgrade" mbf::exec::run true >/dev/null 2>&1
     MBF_DRYRUN="0"
     assert_eq "1" "$(mbf::exec::step_done "01_setup_upgrade" && echo 0 || echo 1)" "Dry-run must not persist step completion"
+
+    quiet_real="$(NO_COLOR=1 MBF_EXEC_QUIET=1 mbf::exec::run echo quiet_ok 2>&1)"
+    assert_eq "quiet_ok" "$quiet_real"
+    quiet_err="$(NO_COLOR=1 MBF_EXEC_QUIET=1 mbf::exec::run false 2>&1)" || quiet_rc=$?
+    assert_eq "1" "$quiet_rc"
+    assert_eq "" "$quiet_err"
 
     mbf::exec::step_run "01_setup_upgrade" _run_db_migration >/dev/null
     assert_eq "0" "$(mbf::exec::step_done "01_setup_upgrade" && echo 0 || echo 1)"

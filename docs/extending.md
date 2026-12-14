@@ -119,7 +119,7 @@ Generate a compliant skeleton with `mbf new --plugin plugins/magento.sh` and fol
 4. **`function` Keyword & Naming**: Declare functions as `function mbf::<module>::<fn>() {` (public) or `function _mbf_<module>_<fn>() {` (internal). Core command names (`init`, `new`, `list`, `plugin`, `doctor`, `export`, `remote`, `version`, `test`) are reserved and cannot be overridden by `mbf::<module>::cli`.
 5. **Column-0 Closing Brace**: Place the closing `}` of every multi-line function at column 0 on its own line (`^}$`).
 6. **Return Codes, Not `exit`**: Return `0` or `1` inside library/plugin functions so callers can handle errors cleanly.
-7. **Dry-Run & Strict-Mode Safety**: Route mutating commands through `mbf::exec::run` (or check `mbf::is_dryrun`) and ensure compatibility with `mbf::strict` (`set -Eeuo pipefail`).
+7. **Use `lib/exec.sh` & Dry-Run / Strict-Mode Safety**: Route all mutating external commands through `mbf::exec::run` (for unified logging, yellow `[DRYRUN]` command previews, debug visibility, and future hooks). Keep read-only probes, interactive TTY shells, and pipelines outside verbose `mbf::exec::run` (use `MBF_EXEC_QUIET=1` or `mbf::is_dryrun "Would ..." && return 0`), and ensure compatibility with `mbf::strict` (`set -Eeuo pipefail`).
 
 Validate any script or plugin before exporting:
 ```bash

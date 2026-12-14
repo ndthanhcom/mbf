@@ -140,6 +140,7 @@ function test_ssh_upload_sync_and_run_many() {
     seq_out="$(mbf::ssh::run_many "web-01,web-02" uptime)"
     assert_contains "$seq_out" "[web-01] UP_OK"
     assert_contains "$seq_out" "[web-02] UP_OK"
+    assert_not_contains "$seq_out" "Executing:"
 
     par_out="$(MBF_SSH_PARALLEL=1 MBF_SSH_MAX_JOBS=2 mbf::ssh::run_many "web-01 web-02 web-03" uptime)"
     assert_contains "$par_out" "[web-01] UP_OK"
@@ -163,9 +164,10 @@ function test_ssh_user_password_check_and_prompt() {
     assert_called_with "ssh" "ops@web-01.internal true"
 
     mock_cmd "ssh" 255 "Connection refused"
-    local chk_rc=0
-    mbf::ssh::check "web-01.internal" >/dev/null 2>&1 || chk_rc=$?
+    local chk_rc=0 chk_out=""
+    chk_out="$(mbf::ssh::check "web-01.internal" 2>&1)" || chk_rc=$?
     assert_eq "255" "$chk_rc"
+    assert_not_contains "$chk_out" "Command failed"
 
     MBF_DRYRUN="1"
     mbf::ssh::check "web-01.internal" >/dev/null 2>&1

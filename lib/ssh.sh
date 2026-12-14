@@ -173,7 +173,7 @@ function mbf::ssh::check() {
     _mbf_ssh_build_opts "$host"
 
     local err_out status=0
-    err_out="$(_mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" true 2>&1)" || status=$?
+    err_out="$(MBF_EXEC_QUIET=1 _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" true 2>&1)" || status=$?
     if [ "$status" -ne 0 ]; then
         mbf::log::error "[ssh:${host}] Connection check failed (exit $status)${err_out:+: ${err_out}}"
         return "$status"
@@ -362,7 +362,7 @@ function mbf::ssh::run() {
     _mbf_ssh_build_opts "$host"
 
     local status=0
-    _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" || status=$?
+    MBF_LOG_STDERR=1 _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" || status=$?
     return "$status"
 }
 
@@ -388,7 +388,7 @@ function mbf::ssh::run_bash() {
     _mbf_ssh_build_opts "$host"
 
     local status=0
-    printf '%s\n' "$code" | _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" || status=$?
+    printf '%s\n' "$code" | MBF_EXEC_QUIET=1 MBF_LOG_STDERR=1 _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" || status=$?
     if [ "$status" -ne 0 ]; then
         mbf::log::error "[ssh:${host}] Remote bash execution failed (exit $status)"
     fi
@@ -466,10 +466,10 @@ function mbf::ssh::exec_script() {
 
         # Single-round-trip remote staging: 0700 temp file + self-removing script + outer trap guard
         remote_cmd="umask 077; _mbf_tmp=\"\$(mktemp \"\${TMPDIR:-/tmp}/mbf.remote.XXXXXX\")\" || exit 1; trap 'rm -f -- \"\$_mbf_tmp\"' EXIT INT TERM; cat > \"\$_mbf_tmp\" && chmod 700 \"\$_mbf_tmp\" && bash \"\$_mbf_tmp\"${q_args:+ ${q_args}} </dev/null"
-        _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" < "$staged_file" || status=$?
+        MBF_EXEC_QUIET=1 MBF_LOG_STDERR=1 _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" < "$staged_file" || status=$?
     else
         remote_cmd="bash -s${q_args:+ -- ${q_args}}"
-        _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" < "$payload_file" || status=$?
+        MBF_EXEC_QUIET=1 MBF_LOG_STDERR=1 _mbf_ssh_exec ssh "${_MBF_SSH_ARGS[@]}" "$host" "$remote_cmd" < "$payload_file" || status=$?
     fi
 
     if [ "$status" -ne 0 ]; then
@@ -584,7 +584,7 @@ function mbf::ssh::run_many() {
             fi
             (
                 local out h_rc=0
-                out="$(mbf::ssh::run "$host" "$@" 2>&1)" || h_rc=$?
+                out="$(MBF_EXEC_QUIET=1 mbf::ssh::run "$host" "$@" 2>&1)" || h_rc=$?
                 if [ -n "$out" ]; then
                     printf '%s\n' "$out" | MBF_H="$host" awk '{print "[" ENVIRON["MBF_H"] "] " $0}'
                 fi
@@ -599,7 +599,7 @@ function mbf::ssh::run_many() {
     else
         for host in "${hosts[@]}"; do
             local out h_rc=0
-            out="$(mbf::ssh::run "$host" "$@" 2>&1)" || h_rc=$?
+            out="$(MBF_EXEC_QUIET=1 mbf::ssh::run "$host" "$@" 2>&1)" || h_rc=$?
             if [ -n "$out" ]; then
                 printf '%s\n' "$out" | MBF_H="$host" awk '{print "[" ENVIRON["MBF_H"] "] " $0}'
             fi

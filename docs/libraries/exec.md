@@ -7,6 +7,7 @@
 ## Environment Variables
 
 - `MBF_DRYRUN=1` — When set, `mbf::exec::run`, `sudo`, `as_user`, `retry`, `timeout`, and `scripts_in_dir` emit a yellow `[DRYRUN] Would execute: ...` preview of the exact command and return `0` without running it.
+- `MBF_EXEC_QUIET=1` — Suppress `[INFO] Executing:` and `[ERROR] Command failed:` logs in `mbf::exec::run` (dry-run previews and hooks still run). Useful when capturing command output or wrapping interactive/internal commands.
 - `MBF_LOCK_DIR` — Directory for concurrency lock folders (default: `$MBF_RUNTIME_DIR/locks`).
 - `MBF_STATE_FILE` — File storing completed step IDs for `mbf::exec::step_run` (default: `$MBF_RUNTIME_DIR/steps.state`).
 
@@ -15,7 +16,13 @@
 ## Function Reference & Examples
 
 ### 1. `mbf::exec::run <cmd> [args...]`
-Central command execution funnel: executes `<cmd>` as an argument array (preserving spaces and special characters without `eval`). Routing mutating commands through `mbf::exec::run` gives consistent `[INFO] Executing:` logging, automatic yellow `[DRYRUN] Would execute:` command previews under `MBF_DRYRUN=1`, and error-with-exit-code reporting (safe under `mbf::strict`).
+Central command execution funnel: executes `<cmd>` as an argument array (preserving spaces and special characters without `eval`). **Prefer routing all mutating external commands (`cp`, `mv`, `rm`, `mkdir`, `tar`, `systemctl`, `git`, `docker`, etc.) through `mbf::exec::run`** so your scripts and plugins automatically get consistent `[INFO] Executing:` logging, yellow `[DRYRUN] Would execute:` command previews under `MBF_DRYRUN=1`, and error-with-exit-code reporting (safe under `mbf::strict`).
+
+> [!TIP]
+> **When NOT to wrap with verbose `mbf::exec::run`**:
+> - **Read-only probes & predicates** (`id`, `systemctl is-active`, `git rev-parse`, `nc`) — run directly so they stay quiet and don't short-circuit to `0` in dry-run.
+> - **Interactive TTY shells** (`ssh -t`) or **captured internal calls** — use `MBF_EXEC_QUIET=1` so exit codes or internal command strings don't pollute user output.
+> - **Pipelines & redirections** (`cmd1 | cmd2`) — keep pipelines native or guard with `mbf::is_dryrun "Would ..." && return 0`.
 
 ```bash
 mbf::use exec

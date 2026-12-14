@@ -59,7 +59,8 @@ function test_backup_plugin_archive_verify_and_prune() {
     mkdir -p "$src_dir"
     printf 'catalog_product_image\n' > "${src_dir}/hero.jpg"
 
-    archive="$(mbf::backup::archive_dir "$src_dir" "$dest_dir" "m2_media")"
+    archive="$(MBF_LOG_STDERR=0 mbf::backup::archive_dir "$src_dir" "$dest_dir" "m2_media")"
+    assert_not_contains "$archive" "Executing:"
     assert_file_exists "$archive"
     assert_file_exists "${archive}.sha256"
     mbf::backup::verify "$archive"
